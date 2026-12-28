@@ -660,9 +660,10 @@ Se não conseguir ver com clareza ${expectedCount} carta(s), retorne {"cards": [
     }
 
     async function readCardsLocally(base64Jpeg, expectedCount) {
-        if (!window.LocalCardReader) throw new Error('Leitor local indisponível');
+        if (!window.YoloCardReader) throw new Error('Leitor YOLO indisponível');
         const canvas = await decodePhotoToCanvas(base64Jpeg);
-        const res = window.LocalCardReader.read(canvas, expectedCount);
+        const board = (game.communityCards || []).slice();
+        const res = await window.YoloCardReader.read(canvas, expectedCount, board);
         return { cards: res.cards || [], confidence: res.confidence || [], ms: res.ms || 0 };
     }
 
@@ -3255,7 +3256,7 @@ REGRAS:
 
         // Pré-gera os modelos locais de leitura de cartas sem travar a primeira pintura
         setTimeout(() => {
-            try { if (window.LocalCardReader) window.LocalCardReader.warmup(); } catch (e) {}
+            try { if (window.YoloCardReader) window.YoloCardReader.warmup(); } catch (e) {}
         }, 700);
     }
 

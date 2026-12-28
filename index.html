@@ -516,7 +516,7 @@
                         <span class="engine-card__title">Leitor Local de Cartas</span>
                         <span class="badge badge--gold">No aparelho</span>
                     </div>
-                    <p class="modal-text">Detecta as cartas na foto, corrige a perspectiva e lê valor + naipe direto no dispositivo — sem enviar imagens e sem depender de API.</p>
+                    <p class="modal-text">Detecta as cartas na foto com YOLO local (ONNX) — rede neural no aparelho, sem enviar imagens e sem depender de API.</p>
                     <label class="field">
                         <span class="field-label">Motor de leitura das fotos</span>
                         <select id="cfg-vision-mode" class="select">
@@ -556,7 +556,7 @@
     <!-- Bibliotecas locais (funcionam offline após instalar) -->
     <script src="./vendor/peerjs.min.js"></script>
     <script src="./vendor/qrcode.min.js"></script>
-    <script src="./reader.js"></script>
+    <script src="./yolo-reader.js"></script>
     <script src="./fx.js"></script>
     <script src="./app.js"></script>
 </body>

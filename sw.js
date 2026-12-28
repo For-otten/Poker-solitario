@@ -1,5 +1,5 @@
 /* Mesa Cega — Service Worker (PWA offline-first para o app shell) */
-const VERSION = 'mesa-cega-v7';
+const VERSION = 'mesa-cega-v8';
 const BASE = new URL('./', self.location.href);
 const asset = (p) => new URL(p, BASE).href;
 const APP_SHELL = asset('index.html');
@@ -17,7 +17,8 @@ const PRECACHE = [
     'assets/fonts/manrope-normal.woff2',
     'vendor/peerjs.min.js',
     'vendor/qrcode.min.js',
-    'reader.js',
+    'yolo-reader.js',
+    'yolo-worker.js',
     'fx.js',
     'app.js',
     'icons/icon-192.png',
@@ -27,10 +28,20 @@ const PRECACHE = [
     'icons/favicon-32.png'
 ].map(asset);
 
+// Ativos pesados do leitor YOLO: entram no cache em segundo plano, sem
+// bloquear a instalação do service worker em conexões lentas.
+const READER_ASSETS = [
+    'vendor/ort/ort.wasm.min.mjs',
+    'vendor/ort/ort-wasm-simd-threaded.mjs',
+    'vendor/ort/ort-wasm-simd-threaded.wasm',
+    'models/cards-yolo.onnx'
+].map(asset);
+
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(VERSION)
-            .then((cache) => cache.addAll(PRECACHE))
+            .then((cache) => cache.addAll(PRECACHE)
+                .then(() => Promise.all(READER_ASSETS.map((u) => cache.add(u).catch(() => {})))))
             .then(() => self.skipWaiting())
     );
 });
