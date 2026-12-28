@@ -1,11 +1,11 @@
 /* Mesa Cega — Service Worker (PWA offline-first para o app shell) */
-const VERSION = 'mesa-cega-v5';
+const VERSION = 'mesa-cega-v6';
 const BASE = new URL('./', self.location.href);
 const asset = (p) => new URL(p, BASE).href;
-const APP_SHELL = asset('mesa_cega_poker_club.html');
+const APP_SHELL = asset('index.html');
 
 const PRECACHE = [
-    'mesa_cega_poker_club.html',
+    'index.html',
     'manifest.webmanifest',
     'css/base.css',
     'css/table.css',
@@ -57,7 +57,6 @@ self.addEventListener('fetch', (event) => {
             fetch(req)
                 .then((res) => {
                     // Só renova o app shell quando a navegação é do próprio shell
-                    // (index.html redireciona para ele e não pode sobrescrever o cache)
                     if (res && res.ok && url.pathname === appPath) {
                         const copy = res.clone();
                         caches.open(VERSION).then((cache) => cache.put(APP_SHELL, copy)).catch(() => {});
