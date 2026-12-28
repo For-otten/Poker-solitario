@@ -1,0 +1,42 @@
+{
+  "name": "Mesa Cega — Poker Club",
+  "short_name": "Mesa Cega",
+  "description": "Texas Hold'em com baralho físico, leitura local de cartas por visão computacional e dealer remoto via celular.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "id": "./mesa_cega_poker_club.html",
+  "start_url": "./mesa_cega_poker_club.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#050c0a",
+  "theme_color": "#07120e",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -2,512 +2,494 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Mesa Cega — Poker Club</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS para WebRTC P2P (PC <-> Celular sem servidor próprio) -->
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-    <!-- QRCode.js para pareamento rápido -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <!-- Fontes -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        serif: ['Playfair Display', 'serif'],
-                    },
-                    colors: {
-                        felt: {
-                            950: '#041610',
-                            900: '#07241a',
-                            800: '#0b3828',
-                            700: '#104e38',
-                        },
-                        gold: {
-                            300: '#f3d689',
-                            400: '#e5bc5b',
-                            500: '#d4a137',
-                            600: '#b38122',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    <!-- PWA -->
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="theme-color" content="#07120e">
+    <meta name="description" content="Mesa Cega Poker Club — Texas Hold'em com baralho físico, leitura por IA e dealer remoto via celular.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Mesa Cega">
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 
-    <style>
-        body {
-            background-color: #04110c;
-            color: #f3f4f6;
-            overscroll-behavior-y: contain;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        /* Feltro de Pôquer com Vinheta */
-        .poker-felt {
-            background: radial-gradient(ellipse at center, #11523a 0%, #093022 58%, #041710 100%);
-            box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.75), 0 18px 40px rgba(0, 0, 0, 0.7);
-            border: 8px solid #2b1d12;
-            outline: 2px solid rgba(212, 161, 55, 0.35);
-        }
-
-        /* Carta de Baralho Vetorial */
-        .playing-card {
-            aspect-ratio: 2.5 / 3.5;
-            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
-            box-shadow: 0 4px 10px rgba(0,0,0,0.45);
-            transition: transform 0.25s ease, box-shadow 0.25s ease;
-        }
-        .playing-card-back {
-            aspect-ratio: 2.5 / 3.5;
-            background-color: #1e293b;
-            background-image:
-                repeating-linear-gradient(45deg, rgba(212,161,55,0.18) 0, rgba(212,161,55,0.18) 2px, transparent 2px, transparent 8px),
-                repeating-linear-gradient(-45deg, rgba(212,161,55,0.18) 0, rgba(212,161,55,0.18) 2px, transparent 2px, transparent 8px);
-            border: 2px solid #d4a137;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-        }
-
-        /* Animações */
-        @keyframes popIn {
-            0% { transform: scale(0.85) translateY(8px); opacity: 0; }
-            100% { transform: scale(1) translateY(0); opacity: 1; }
-        }
-        .animate-pop { animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-
-        @keyframes pulseGold {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(212, 161, 55, 0.65); }
-            50% { box-shadow: 0 0 0 10px rgba(212, 161, 55, 0); }
-        }
-        .active-turn-ring {
-            animation: pulseGold 1.6s infinite;
-            border-color: #e5bc5b !important;
-        }
-
-        /* Scrollbar discreta */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
-        ::-webkit-scrollbar-thumb { background: rgba(212,161,55,0.35); border-radius: 99px; }
-
-        /* Range slider dourado */
-        input[type="range"] {
-            accent-color: #d4a137;
-        }
-    </style>
+    <!-- Estilos (fontes locais + design system) -->
+    <link rel="stylesheet" href="./assets/fonts/fonts.css">
+    <link rel="stylesheet" href="./css/base.css">
+    <link rel="stylesheet" href="./css/table.css">
+    <link rel="stylesheet" href="./css/panels.css">
+    <link rel="stylesheet" href="./css/screens.css">
 </head>
-<body class="min-h-screen flex flex-col font-sans selection:bg-gold-500/30">
+<body>
 
-    <!-- ==================== TOAST / NOTIFICAÇÕES ==================== -->
-    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
+    <!-- ==================== SPRITE DE ÍCONES ==================== -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+        <symbol id="i-spade" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.4c-.5 0-.9.3-1.2.7C9.2 5.6 3.6 9.6 3.6 14.1c0 2.6 1.9 4.4 4.1 4.4 1.5 0 2.8-.7 3.6-1.8-.1 1.9-.7 3.3-1.9 4.3h5.2c-1.2-1-1.8-2.4-1.9-4.3.8 1.1 2.1 1.8 3.6 1.8 2.2 0 4.1-1.8 4.1-4.4 0-4.5-5.6-8.5-7.2-11-.3-.4-.7-.7-1.2-.7Z"/></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-1.8a3.7 3.7 0 0 0-3.7-3.7H6.2a3.7 3.7 0 0 0-3.7 3.7V20"/><circle cx="9.2" cy="7.4" r="3.4"/><path d="M21.5 20v-1.8a3.7 3.7 0 0 0-2.8-3.6M15.6 4.2a3.4 3.4 0 0 1 0 6.5"/></symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M9.5 18h5v3h-5z"/></symbol>
+        <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.5 18.5h3"/><path d="M9.5 6.5h5"/></symbol>
+        <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+        <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></symbol>
+        <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h2.5L8 5.5h8L17.5 8H20a1.5 1.5 0 0 1 1.5 1.5V18A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9.5A1.5 1.5 0 0 1 4 8Z"/><circle cx="12" cy="13.5" r="3.4"/></symbol>
+        <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.2L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.6 4.2L20 15.5M20 20v-4.5h-4.5"/></symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.3 2.6-2.7 3.9M6.3 6.8C4.4 8.2 3.2 10.1 2.5 12c1 2.8 4.5 7 9.5 7 1.6 0 3.1-.4 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+        <symbol id="i-chip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/></symbol>
+        <symbol id="i-dealer" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M8 4h10.5A2.5 2.5 0 0 1 21 6.5V16"/><path d="M9.5 13.5c1-1.7 2-2.5 3-2.5-.4 1.2-1.3 2.6-3 3.5-.2.8.1 1.5 1 2.5h-2.5c.9-1 1.2-1.7 1-2.5Z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.2 2.2 4.2-4.4"/></symbol>
+        <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 19.5h1M19.5 14h1"/></symbol>
+        <symbol id="i-crown" viewBox="0 0 24 24"><path d="m3 8 4.5 3.5L12 5l4.5 6.5L21 8l-1.6 10.5H4.6L3 8Z"/><path d="M5 21h14"/></symbol>
+    </svg>
 
-    <!-- ==================== HEADER PRINCIPAL ==================== -->
-    <header id="main-header" class="sticky top-0 z-40 bg-felt-950/90 backdrop-blur-md border-b border-gold-500/25 px-3 py-2.5 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center shadow-lg shrink-0 text-felt-950 font-serif font-extrabold text-lg">
-                ♠
-            </div>
-            <div class="truncate">
-                <h1 class="font-serif font-bold text-base sm:text-lg text-gold-300 leading-tight truncate">Mesa Cega</h1>
-                <p class="text-[11px] text-emerald-300/75 leading-tight truncate">Poker Club • Baralho Físico + IA</p>
-            </div>
-        </div>
-
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <!-- Status Pareamento -->
-            <button onclick="openModal('modal-pair')" id="btn-pair-status" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-700/60 hover:border-gold-400 text-xs font-medium transition">
-                <span id="pair-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-                <span class="hidden sm:inline" id="pair-label">Parear Celular</span>
-                <span class="sm:hidden">QR</span>
-            </button>
-
-            <!-- Clube & Assentos -->
-            <button onclick="openModal('modal-club')" class="px-2.5 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-700/60 hover:border-gold-400 text-xs font-medium transition flex items-center gap-1">
-                <span>👥</span><span class="hidden md:inline">Clube</span>
-            </button>
-
-            <!-- Recordes -->
-            <button onclick="openModal('modal-records')" class="px-2.5 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-700/60 hover:border-gold-400 text-xs font-medium transition flex items-center gap-1">
-                <span>🏆</span><span class="hidden md:inline">Recordes</span>
-            </button>
-
-            <!-- Configurações de IA -->
-            <button onclick="openModal('modal-settings')" class="px-2.5 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-700/60 hover:border-gold-400 text-xs font-medium transition flex items-center gap-1">
-                <span>⚙️</span><span class="hidden md:inline">IAs</span>
-            </button>
-
-            <!-- Mudo -->
-            <button onclick="toggleMute()" id="btn-mute" class="w-8 h-8 rounded-xl bg-emerald-950/80 border border-emerald-700/60 hover:border-gold-400 flex items-center justify-center text-sm transition" title="Ativar/Desativar Som">
-                🔊
-            </button>
-        </div>
-    </header>
-
-    <!-- ==================== MODO SCANNER REMOTO (CELULAR PAREADO) ==================== -->
-    <main id="scanner-remote-view" class="hidden flex-1 flex flex-col bg-black text-white p-3 gap-3 max-w-lg mx-auto w-full">
-        <div class="flex items-center justify-between bg-slate-900/90 border border-gold-500/30 rounded-2xl p-3">
-            <div>
-                <div class="flex items-center gap-2">
-                    <span id="remote-conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span class="font-bold text-sm text-gold-300">Scanner do Dealer</span>
-                </div>
-                <p id="remote-conn-text" class="text-xs text-slate-400 mt-0.5">Conectando à mesa no PC...</p>
-            </div>
-            <button onclick="exitScannerMode()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs text-slate-300 hover:bg-slate-700">Sair</button>
-        </div>
-
-        <!-- Instrução vinda do PC -->
-        <div id="remote-instruction-box" class="bg-emerald-950/80 border border-emerald-700/60 rounded-2xl p-4 text-center">
-            <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Comando da Mesa</p>
-            <h2 id="remote-instruction-title" class="text-lg font-bold text-white mt-1">Aguardando a mesa...</h2>
-            <p id="remote-instruction-sub" class="text-xs text-emerald-200/80 mt-1">Deixe o celular apoiado no tripé apontado para a área de leitura.</p>
-        </div>
-
-        <!-- Área da Câmera Remota -->
-        <div class="relative flex-1 min-h-[280px] rounded-3xl overflow-hidden bg-slate-950 border-2 border-gold-500/40 flex items-center justify-center">
-            <video id="remote-video" autoplay playsinline muted class="hidden"></video>
-            <canvas id="remote-canvas" class="w-full h-full object-cover"></canvas>
-
-            <!-- Cortina Preta Anti-Spoiler -->
-            <div id="remote-curtain" class="hidden absolute inset-0 bg-black/95 flex flex-col items-center justify-center p-6 text-center z-10">
-                <div class="w-16 h-16 rounded-full border-2 border-dashed border-gold-500/60 flex items-center justify-center text-2xl mb-3">🙈</div>
-                <p class="text-gold-300 font-bold text-base">Cortina Anti-Spoiler Ativa</p>
-                <p class="text-xs text-slate-400 mt-1">A câmera está filmando por baixo. Posicione as cartas e toque no botão gigante abaixo.</p>
-            </div>
-
-            <!-- Mira central -->
-            <div class="pointer-events-none absolute inset-6 border-2 border-dashed border-gold-400/45 rounded-2xl flex items-end justify-center pb-2 z-20">
-                <span id="remote-mode-badge" class="px-2.5 py-0.5 rounded-full bg-black/70 text-[11px] font-semibold text-gold-300">Modo Cego (Pixelado)</span>
-            </div>
-        </div>
-
-        <!-- Controles do Scanner Remoto -->
-        <div class="flex flex-col gap-2 pb-2">
-            <div class="flex gap-2">
-                <button onclick="toggleRemoteCurtain()" id="btn-remote-curtain" class="flex-1 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200 active:scale-95 transition">
-                    🙈 Cortina Preta
-                </button>
-                <button onclick="initRemoteCamera()" class="px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200 active:scale-95 transition">
-                    🔄 Câmera
-                </button>
-            </div>
-            <button onclick="captureAndSendRemote()" id="btn-remote-capture" class="w-full py-5 rounded-2xl bg-gradient-to-r from-gold-500 to-amber-500 text-felt-950 font-extrabold text-lg shadow-xl shadow-gold-500/20 active:scale-[0.98] transition disabled:opacity-40">
-                📸 CAPTURAR E ENVIAR PARA MESA
-            </button>
-        </div>
-    </main>
-
-    <!-- ==================== VIEW PRINCIPAL DA MESA (CELULAR ÚNICO OU PC HOST) ==================== -->
-    <main id="table-main-view" class="flex-1 flex flex-col max-w-6xl w-full mx-auto px-2.5 sm:px-4 py-2.5 gap-2.5">
-
-        <!-- BARRA DE STATUS GUIADA (PRÓXIMO PASSO FÍSICO) -->
-        <div id="guide-bar" class="bg-gradient-to-r from-emerald-950 via-felt-900 to-emerald-950 border border-gold-500/40 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <span id="guide-icon" class="text-xl shrink-0">🃏</span>
-                <div class="min-w-0">
-                    <p id="guide-phase" class="text-[10px] uppercase tracking-widest text-gold-400 font-bold">Preparação</p>
-                    <p id="guide-text" class="text-xs sm:text-sm font-semibold text-white truncate">Clique em "Nova Mão" para começar a jogar com seu baralho físico.</p>
-                </div>
-            </div>
-            <div id="guide-actions" class="flex items-center gap-2 shrink-0">
-                <button onclick="startNewHand()" id="btn-start-hand" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-felt-950 font-extrabold text-xs sm:text-sm shadow-md hover:brightness-110 active:scale-95 transition">
-                    ▶ Nova Mão
-                </button>
-            </div>
-        </div>
-
-        <!-- MESA DE PÔQUER (FELTRO) -->
-        <section class="poker-felt rounded-[2rem] sm:rounded-[3rem] p-3 sm:p-5 flex flex-col justify-between gap-4 relative min-h-[380px] sm:min-h-[450px]">
-
-            <!-- Jogadores IA (Assentos Superiores) -->
-            <div id="ai-seats-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 justify-items-center">
-                <!-- Renderizado via JS -->
-            </div>
-
-            <!-- Centro da Mesa: Pote + Cartas Comunitárias -->
-            <div class="flex flex-col items-center justify-center gap-2.5 my-1">
-                <!-- Pote & Blinds -->
-                <div class="flex items-center gap-2 flex-wrap justify-center">
-                    <div class="px-4 py-1.5 rounded-full bg-black/55 border border-gold-500/45 flex items-center gap-2 shadow-inner">
-                        <span class="text-gold-400 text-sm">🪙</span>
-                        <span class="text-xs text-emerald-200/80 uppercase font-semibold">Pote</span>
-                        <span id="pot-display" class="text-base sm:text-lg font-extrabold text-gold-300">$0</span>
-                    </div>
-                    <div class="px-3 py-1 rounded-full bg-black/40 border border-white/10 text-[11px] text-emerald-200/80">
-                        Blinds: <strong id="blinds-display" class="text-white">10 / 20</strong>
-                    </div>
-                </div>
-
-                <!-- Cartas Comunitárias (Flop, Turn, River) -->
-                <div id="community-cards" class="flex items-center justify-center gap-1.5 sm:gap-2.5 min-h-[76px] sm:min-h-[96px]">
-                    <!-- 5 slots renderizados via JS -->
-                </div>
-
-                <!-- Mensagem de Showdown / Vencedor -->
-                <div id="table-banner" class="hidden px-4 py-2 rounded-2xl bg-gold-500/20 border border-gold-400 text-gold-200 text-xs sm:text-sm font-bold text-center animate-pop max-w-md">
-                </div>
-            </div>
-
-            <!-- Assento do Jogador Humano (Inferior) -->
-            <div id="human-seat-container" class="flex justify-center">
-                <!-- Renderizado via JS -->
-            </div>
-        </section>
-
-        <!-- PAINEL DE CONTROLES DE AÇÃO DO HUMANO -->
-        <section id="action-panel" class="bg-felt-950/95 border border-emerald-800/70 rounded-2xl p-3 flex flex-col gap-2.5 shadow-xl">
-            <!-- Estado ocioso / aguardando -->
-            <div id="action-waiting" class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-emerald-200/80">
-                <span id="action-waiting-text">Pronto para distribuir as cartas da próxima mão.</span>
-                <div class="flex items-center gap-2">
-                    <button onclick="triggerRandomArrival()" class="px-3 py-1.5 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700 text-xs font-semibold text-emerald-100 transition">
-                        🎲 Chamar Jogador Aleatório
-                    </button>
-                    <button onclick="openCameraForCurrentStep()" id="btn-quick-scan" class="hidden px-4 py-2 rounded-xl bg-gold-500 text-felt-950 font-bold text-xs sm:text-sm animate-pulse">
-                        📸 Abrir Câmera
-                    </button>
-                </div>
-            </div>
-
-            <!-- Controles ativos na vez do Humano -->
-            <div id="action-controls" class="hidden flex-col gap-2.5">
-                <div class="grid grid-cols-3 gap-2">
-                    <button onclick="humanAction('fold')" class="py-3 sm:py-3.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/70 text-rose-200 font-bold text-sm sm:text-base active:scale-95 transition">
-                        Fold
-                    </button>
-                    <button onclick="humanAction('call')" id="btn-call-check" class="py-3 sm:py-3.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/60 text-white font-bold text-sm sm:text-base active:scale-95 transition">
-                        Check
-                    </button>
-                    <button onclick="humanAction('raise')" id="btn-raise-submit" class="py-3 sm:py-3.5 rounded-xl bg-gradient-to-r from-gold-500 to-amber-500 hover:brightness-110 text-felt-950 font-extrabold text-sm sm:text-base active:scale-95 transition">
-                        Bet $40
-                    </button>
-                </div>
-
-                <!-- Slider e Atalhos de Aposta -->
-                <div id="raise-box" class="bg-black/35 rounded-xl p-2.5 flex flex-col sm:flex-row items-center gap-2.5 border border-white/5">
-                    <div class="flex items-center gap-1.5 w-full sm:w-auto justify-center">
-                        <button onclick="setRaisePreset('min')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Min</button>
-                        <button onclick="setRaisePreset('half')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">½ Pote</button>
-                        <button onclick="setRaisePreset('pot')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Pote</button>
-                        <button onclick="setRaisePreset('allin')" class="px-2.5 py-1 rounded-lg bg-amber-900/70 hover:bg-amber-800 text-xs font-bold text-gold-300">All-In</button>
-                    </div>
-                    <div class="flex items-center gap-2.5 flex-1 w-full">
-                        <input type="range" id="raise-slider" min="20" max="1000" step="10" value="40" oninput="updateRaiseLabel(this.value)" class="flex-1 h-2 bg-slate-700 rounded-lg cursor-pointer">
-                        <span id="raise-value-badge" class="min-w-[64px] text-right font-mono font-bold text-gold-300 text-sm">$40</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- HISTÓRICO / LOG DA MÃO -->
-        <section class="bg-black/40 border border-white/10 rounded-2xl p-3">
-            <div class="flex items-center justify-between mb-1.5">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400/90">📜 Diário da Mesa</h3>
-                <span id="hand-counter-label" class="text-[11px] text-slate-400">Mão #0</span>
-            </div>
-            <div id="game-log" class="h-24 overflow-y-auto text-xs space-y-1 pr-1 text-slate-300 font-mono">
-                <div class="text-emerald-300/70">Bem-vindo ao Mesa Cega — Poker Club!</div>
-            </div>
-        </section>
-    </main>
-
-    <!-- ==================== MODAL: CÂMERA LOCAL / LEITURA DE CARTAS ==================== -->
-    <div id="modal-camera" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
-        <div class="bg-felt-950 border border-gold-500/40 rounded-3xl w-full max-w-lg overflow-hidden flex flex-col max-h-[95vh] shadow-2xl">
-            <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-                <div>
-                    <h3 id="cam-modal-title" class="font-bold text-gold-300 text-sm sm:text-base">Escanear Cartas</h3>
-                    <p id="cam-modal-sub" class="text-xs text-slate-400">Posicione as cartas na frente da câmera</p>
-                </div>
-                <button onclick="closeCameraModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
-            </div>
-
-            <!-- Preview da Câmera -->
-            <div class="relative bg-black aspect-[4/3] w-full flex items-center justify-center overflow-hidden">
-                <video id="local-video" autoplay playsinline muted class="hidden"></video>
-                <canvas id="local-canvas" class="w-full h-full object-cover"></canvas>
-
-                <!-- Cortina Preta Anti-Spoiler -->
-                <div id="local-curtain" class="hidden absolute inset-0 bg-black flex flex-col items-center justify-center p-5 text-center z-10">
-                    <span class="text-3xl mb-2">🙈</span>
-                    <p class="font-bold text-gold-300 text-sm">Cortina Anti-Spoiler Ativa</p>
-                    <p class="text-xs text-slate-400 mt-1">Você não vê as cartas, mas a IA enxerga perfeitamente.</p>
-                </div>
-
-                <!-- Overlay de Carregamento (Gemini Visão) -->
-                <div id="cam-loading" class="hidden absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-30">
-                    <div class="w-10 h-10 border-4 border-gold-400 border-t-transparent rounded-full animate-spin mb-2"></div>
-                    <p class="text-xs font-semibold text-gold-300">Gemini Flash lendo as cartas...</p>
-                </div>
-
-                <!-- Mira -->
-                <div class="pointer-events-none absolute inset-4 border-2 border-dashed border-gold-400/50 rounded-2xl flex items-end justify-center pb-2 z-20">
-                    <span id="cam-mode-pill" class="px-2.5 py-0.5 rounded-full bg-black/75 text-[11px] font-semibold text-gold-300">Modo Cego (Pixelado)</span>
-                </div>
-            </div>
-
-            <!-- Área de Confirmação / Correção Manual (Apenas para Mesa / Showdown, NUNCA para cartas ocultas da IA) -->
-            <div id="manual-confirm-area" class="hidden p-3 bg-slate-900/90 border-t border-white/10 space-y-2.5 overflow-y-auto">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-emerald-300">Confirmar / Ajustar Cartas:</span>
-                    <span id="manual-count-hint" class="text-[11px] text-slate-400">Selecione 3 cartas</span>
-                </div>
-                <div id="manual-selected-cards" class="flex items-center gap-2 min-h-[44px] flex-wrap"></div>
-                <!-- Seletor rápido de Rank + Suit -->
-                <div class="space-y-1.5">
-                    <div id="picker-ranks" class="grid grid-cols-7 gap-1"></div>
-                    <div id="picker-suits" class="grid grid-cols-4 gap-1.5"></div>
-                </div>
-                <button onclick="confirmManualCards()" id="btn-confirm-manual" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
-                    ✅ Confirmar Cartas na Mesa
-                </button>
-            </div>
-
-            <!-- Botões de Ação da Câmera -->
-            <div class="p-3 bg-felt-950 border-t border-white/10 flex flex-col gap-2">
-                <div class="flex gap-2">
-                    <button onclick="toggleLocalCurtain()" id="btn-local-curtain" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">
-                        🙈 Cortina Preta
-                    </button>
-                    <button onclick="simulateScanForCurrentStep()" class="flex-1 py-2 rounded-xl bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-700/60 text-xs font-semibold text-indigo-200 transition" title="Testar sem câmera sorteando do baralho restante">
-                        🎲 Simular Leitura (Teste)
-                    </button>
-                </div>
-                <button onclick="captureLocalFrame()" id="btn-local-capture" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-gold-500 to-amber-500 text-felt-950 font-extrabold text-base shadow-lg active:scale-[0.98] transition">
-                    📸 TIRAR FOTO E LER CARTAS
-                </button>
-            </div>
+    <!-- ==================== EFEITOS DE VITÓRIA ==================== -->
+    <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+    <div id="win-overlay" class="win-overlay" aria-hidden="true">
+        <div class="win-plaque" id="win-plaque" onclick="dismissWinOverlay()" title="Fechar">
+            <div class="win-rays" aria-hidden="true"></div>
+            <span class="win-eyebrow">Mão encerrada</span>
+            <div class="win-crest"><svg class="icon"><use href="#i-spade"/></svg></div>
+            <h2 class="win-title" id="win-title">Vitória</h2>
+            <p class="win-hand" id="win-hand">com a melhor mão</p>
+            <p class="win-amount" id="win-amount">+$0</p>
+            <p class="win-sub" id="win-sub">Você levou o pote</p>
         </div>
     </div>
 
-    <!-- ==================== MODAL: PAREAMENTO PC + CELULAR (QR CODE) ==================== -->
-    <div id="modal-pair" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
-        <div class="bg-felt-950 border border-gold-500/40 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl">
-            <div class="flex items-center justify-between">
-                <h3 class="font-serif font-bold text-lg text-gold-300">📱 Parear Celular (QR Code)</h3>
-                <button onclick="closeModal('modal-pair')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20">✕</button>
+    <!-- ==================== TOASTS ==================== -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- ==================== HEADER ==================== -->
+    <header id="main-header" class="site-header">
+        <div class="brand">
+            <div class="brand__mark"><svg class="icon"><use href="#i-spade"/></svg></div>
+            <div class="brand__text">
+                <h1 class="brand__name">Mesa Cega</h1>
+                <p class="brand__tag">Poker Club <span>·</span> Baralho físico + IA</p>
+            </div>
+        </div>
+
+        <nav class="header-nav" aria-label="Menu principal">
+            <button onclick="openModal('modal-pair')" id="btn-pair-status" class="nav-btn nav-btn--pair" title="Parear celular como scanner">
+                <span id="pair-dot" class="status-dot"></span>
+                <svg class="icon"><use href="#i-link"/></svg>
+                <span class="nav-btn__label" id="pair-label">Parear Celular</span>
+            </button>
+            <button onclick="openModal('modal-club')" class="nav-btn" title="Clube e assentos">
+                <svg class="icon"><use href="#i-users"/></svg>
+                <span class="nav-btn__label">Clube</span>
+            </button>
+            <button onclick="openModal('modal-records')" class="nav-btn" title="Ranking, recordes e conquistas">
+                <svg class="icon"><use href="#i-trophy"/></svg>
+                <span class="nav-btn__label">Recordes</span>
+            </button>
+            <button onclick="openModal('modal-settings')" class="nav-btn" title="Motores de IA">
+                <svg class="icon"><use href="#i-sliders"/></svg>
+                <span class="nav-btn__label">IAs</span>
+            </button>
+            <button onclick="toggleMute()" id="btn-mute" class="icon-btn" title="Ativar/desativar som" aria-label="Ativar ou desativar som">
+                <svg class="icon icon-on"><use href="#i-volume"/></svg>
+                <svg class="icon icon-off"><use href="#i-mute"/></svg>
+            </button>
+            <button id="btn-install" class="nav-btn nav-btn--install" onclick="promptInstall()" title="Instalar aplicativo" hidden>
+                <svg class="icon"><use href="#i-install"/></svg>
+                <span class="nav-btn__label">Instalar</span>
+            </button>
+        </nav>
+    </header>
+
+    <!-- ==================== SCANNER REMOTO (CELULAR PAREADO) ==================== -->
+    <main id="scanner-remote-view" class="scanner-view hidden">
+        <header class="scanner-top">
+            <div class="scanner-status">
+                <span id="remote-conn-dot" class="status-dot is-waiting"></span>
+                <div>
+                    <p class="scanner-title">Scanner do Dealer</p>
+                    <p id="remote-conn-text" class="scanner-sub">Conectando à mesa no PC...</p>
+                </div>
+            </div>
+            <button onclick="exitScannerMode()" class="btn btn--ghost btn--sm">Sair</button>
+        </header>
+
+        <section id="remote-instruction-box" class="scanner-instruction">
+            <span class="eyebrow">Comando da mesa</span>
+            <h2 id="remote-instruction-title">Aguardando a mesa...</h2>
+            <p id="remote-instruction-sub">Deixe o celular apoiado no tripé apontado para a área de leitura.</p>
+        </section>
+
+        <div class="camera-stage scanner-stage">
+            <video id="remote-video" autoplay playsinline muted hidden></video>
+            <canvas id="remote-canvas"></canvas>
+            <div id="remote-curtain" class="camera-curtain hidden">
+                <span class="curtain-icon"><svg class="icon"><use href="#i-eye-off"/></svg></span>
+                <p class="curtain-title">Cortina anti-spoiler ativa</p>
+                <p class="curtain-sub">A câmera segue filmando por baixo. Posicione as cartas e toque no botão abaixo.</p>
+            </div>
+            <div class="scan-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <span id="remote-mode-badge" class="camera-pill">Modo Cego (Pixelado)</span>
+        </div>
+
+        <div class="scanner-controls">
+            <div class="scanner-row">
+                <button onclick="toggleRemoteCurtain()" id="btn-remote-curtain" class="btn btn--dark">
+                    <svg class="icon"><use href="#i-eye-off"/></svg> Cortina preta
+                </button>
+                <button onclick="initRemoteCamera()" class="btn btn--dark">
+                    <svg class="icon"><use href="#i-refresh"/></svg> Trocar câmera
+                </button>
+            </div>
+            <button onclick="captureAndSendRemote()" id="btn-remote-capture" class="btn btn--gold btn--xl">
+                <svg class="icon"><use href="#i-camera"/></svg> Capturar e enviar à mesa
+            </button>
+        </div>
+    </main>
+
+    <!-- ==================== MESA PRINCIPAL ==================== -->
+    <main id="table-main-view" class="table-view">
+
+        <!-- BARRA DE INSTRUÇÃO -->
+        <section id="guide-bar" class="guide-bar" aria-live="polite">
+            <div class="guide-bar__main">
+                <span class="guide-badge"><svg id="guide-icon" class="icon"><use href="#i-dealer"/></svg></span>
+                <div class="guide-copy">
+                    <p id="guide-phase" class="eyebrow">Preparação</p>
+                    <p id="guide-text" class="guide-text">Clique em “Nova Mão” para começar a jogar com seu baralho físico.</p>
+                </div>
+                <div id="guide-actions" class="guide-actions">
+                    <button onclick="startNewHand()" id="btn-start-hand" class="btn btn--gold">
+                        <svg class="icon"><use href="#i-play"/></svg> Nova Mão
+                    </button>
+                </div>
+            </div>
+            <ol id="phase-stepper" class="stepper" aria-label="Andamento da mão">
+                <li data-step="preflop"><span>01</span>Pré-flop</li>
+                <li data-step="flop"><span>02</span>Flop</li>
+                <li data-step="turn"><span>03</span>Turn</li>
+                <li data-step="river"><span>04</span>River</li>
+                <li data-step="showdown"><span>05</span>Showdown</li>
+            </ol>
+        </section>
+
+        <!-- MESA -->
+        <section class="poker-table" aria-label="Mesa de pôquer">
+            <div class="poker-table__rail">
+                <div class="poker-table__felt">
+                    <div class="felt-mark" aria-hidden="true">
+                        <svg class="icon"><use href="#i-spade"/></svg>
+                        <span>Mesa Cega</span>
+                    </div>
+                    <div class="felt-line" aria-hidden="true"></div>
+
+                    <div id="ai-seats-container" class="ai-seats"></div>
+
+                    <div class="table-center">
+                        <div class="pot-cluster">
+                            <div class="pot-pill">
+                                <svg class="icon"><use href="#i-chip"/></svg>
+                                <span class="pot-label">Pote</span>
+                                <strong id="pot-display">$0</strong>
+                            </div>
+                            <span class="blinds-pill">Blinds <strong id="blinds-display">10 / 20</strong></span>
+                        </div>
+                        <div id="community-cards" class="community-cards"></div>
+                        <div id="table-banner" class="table-banner hidden" role="status"></div>
+                    </div>
+
+                    <div id="human-seat-container" class="human-seat"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAINEL DE AÇÕES -->
+        <section id="action-panel" class="action-panel">
+            <div id="action-waiting" class="action-waiting">
+                <p id="action-waiting-text" class="action-waiting__text">Pronto para distribuir as cartas da próxima mão.</p>
+                <div class="action-waiting__btns">
+                    <button onclick="triggerRandomArrival()" class="btn btn--ghost btn--sm">
+                        <svg class="icon"><use href="#i-users"/></svg> Chamar jogador
+                    </button>
+                    <button onclick="openCameraForCurrentStep()" id="btn-quick-scan" class="btn btn--gold btn--sm hidden">
+                        <svg class="icon"><use href="#i-camera"/></svg> Abrir câmera
+                    </button>
+                </div>
             </div>
 
-            <p class="text-xs text-slate-300 leading-relaxed">
-                Use o PC como <strong>Mesa Principal</strong> e o celular no tripé como <strong>Scanner do Dealer</strong> via WebRTC P2P (funciona direto no GitHub Pages sem servidor).
-            </p>
+            <div id="action-controls" class="action-controls hidden">
+                <div class="action-buttons">
+                    <button onclick="humanAction('fold')" class="action-btn action-btn--fold">
+                        <span class="action-btn__label">Fold</span>
+                        <span class="action-btn__sub">Desistir</span>
+                    </button>
+                    <button onclick="humanAction('call')" id="btn-call-check" class="action-btn action-btn--call">Check</button>
+                    <button onclick="humanAction('raise')" id="btn-raise-submit" class="action-btn action-btn--raise">Bet $40</button>
+                </div>
 
-            <!-- QR Code Host -->
-            <div class="bg-black/40 border border-white/10 rounded-2xl p-4 flex flex-col items-center gap-3">
-                <div id="qrcode-box" class="bg-white p-3 rounded-2xl shadow-lg"></div>
-                <div class="text-center">
-                    <p class="text-[11px] text-slate-400">Código da Sala:</p>
-                    <div class="flex items-center justify-center gap-2 mt-1">
-                        <code id="host-room-code" class="px-3 py-1 rounded-lg bg-slate-900 text-gold-300 font-mono font-bold text-sm tracking-wider">Gerando...</code>
-                        <button onclick="copyRoomLink()" class="px-2.5 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-xs font-semibold">Copiar Link</button>
+                <div id="raise-box" class="raise-box">
+                    <div class="raise-presets">
+                        <button onclick="setRaisePreset('min')" class="chip-btn">Min</button>
+                        <button onclick="setRaisePreset('half')" class="chip-btn">½ Pote</button>
+                        <button onclick="setRaisePreset('pot')" class="chip-btn">Pote</button>
+                        <button onclick="setRaisePreset('allin')" class="chip-btn chip-btn--allin">All-In</button>
+                    </div>
+                    <div class="raise-slider-wrap">
+                        <input type="range" id="raise-slider" min="20" max="1000" step="10" value="40" oninput="updateRaiseLabel(this.value)" aria-label="Valor da aposta">
+                        <output id="raise-value-badge" class="raise-value">$40</output>
                     </div>
                 </div>
-                <p id="host-peer-status" class="text-xs text-amber-300 font-medium">Aguardando celular conectar...</p>
+            </div>
+        </section>
+
+        <!-- DIÁRIO DA MESA -->
+        <section class="log-panel">
+            <header class="log-head">
+                <h3>Diário da mesa</h3>
+                <span id="hand-counter-label" class="chip-label">Mão #0</span>
+            </header>
+            <div id="game-log" class="game-log">
+                <div class="log-line log-line--emerald">Bem-vindo ao Mesa Cega — Poker Club.</div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== MODAL: CÂMERA / LEITURA DE CARTAS ==================== -->
+    <div id="modal-camera" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cam-modal-title">
+        <div class="modal-card modal-card--camera">
+            <header class="modal-head">
+                <div class="modal-head__copy">
+                    <h3 id="cam-modal-title">Escanear cartas</h3>
+                    <p id="cam-modal-sub" class="modal-sub">Posicione as cartas na frente da câmera</p>
+                </div>
+                <button onclick="closeCameraModal()" class="icon-btn" aria-label="Fechar">
+                    <svg class="icon"><use href="#i-close"/></svg>
+                </button>
+            </header>
+
+            <div class="camera-stage">
+                <video id="local-video" autoplay playsinline muted hidden></video>
+                <canvas id="local-canvas"></canvas>
+
+                <div id="local-curtain" class="camera-curtain hidden">
+                    <span class="curtain-icon"><svg class="icon"><use href="#i-eye-off"/></svg></span>
+                    <p class="curtain-title">Cortina anti-spoiler ativa</p>
+                    <p class="curtain-sub">Você não vê as cartas, mas a IA enxerga perfeitamente.</p>
+                </div>
+
+                <div id="cam-loading" class="camera-loading hidden">
+                    <span class="spinner"></span>
+                    <p>Gemini Flash lendo as cartas...</p>
+                </div>
+
+                <div class="scan-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <span id="cam-mode-pill" class="camera-pill">Modo Cego (Pixelado)</span>
             </div>
 
-            <!-- Ou entrar como Scanner neste aparelho -->
-            <div class="border-t border-white/10 pt-3">
-                <p class="text-xs font-semibold text-emerald-300 mb-2">Está no celular? Conecte-se a um PC:</p>
-                <div class="flex gap-2">
-                    <input id="input-join-code" type="text" placeholder="Cole o código da sala..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-gold-400 outline-none">
-                    <button onclick="joinAsScannerManual()" class="px-3.5 py-2 rounded-xl bg-gold-500 text-felt-950 font-bold text-xs">Conectar</button>
+            <!-- Confirmação / correção manual (apenas mesa / showdown) -->
+            <div id="manual-confirm-area" class="manual-area hidden">
+                <div class="manual-head">
+                    <span class="manual-title">Confirmar / ajustar cartas</span>
+                    <span id="manual-count-hint" class="manual-count">Selecione 3 cartas</span>
+                </div>
+                <div id="manual-selected-cards" class="manual-selected"></div>
+                <div class="manual-picker">
+                    <div id="picker-ranks" class="picker-ranks"></div>
+                    <div id="picker-suits" class="picker-suits"></div>
+                </div>
+                <button onclick="confirmManualCards()" id="btn-confirm-manual" class="btn btn--emerald btn--block">
+                    <svg class="icon"><use href="#i-check"/></svg> Confirmar cartas na mesa
+                </button>
+            </div>
+
+            <!-- Calibração do leitor local (carta de teste, sem mexer no baralho) -->
+            <div id="calibrate-area" class="calibrate-area hidden">
+                <div class="calibrate-head">
+                    <span class="manual-title">Calibração do leitor local</span>
+                    <span id="cal-ms" class="manual-count"></span>
+                </div>
+                <div id="cal-result" class="cal-result">
+                    <span class="cal-hint">Enquadre 1 carta (fundo escuro ajuda) e toque em “Ler carta de teste”.</span>
+                </div>
+            </div>
+
+            <footer class="camera-footer">
+                <div id="camera-footer-scan" class="camera-footer__stack">
+                    <div class="camera-footer__row">
+                        <button onclick="toggleLocalCurtain()" id="btn-local-curtain" class="btn btn--dark btn--sm">
+                            <svg class="icon"><use href="#i-eye-off"/></svg> Cortina preta
+                        </button>
+                        <button onclick="simulateScanForCurrentStep()" class="btn btn--dark btn--sm" title="Testar sem câmera sorteando do baralho restante">
+                            <svg class="icon"><use href="#i-dice"/></svg> Simular leitura
+                        </button>
+                    </div>
+                    <button onclick="captureLocalFrame()" id="btn-local-capture" class="btn btn--gold btn--lg btn--block">
+                        <svg class="icon"><use href="#i-camera"/></svg> Tirar foto e ler cartas
+                    </button>
+                    <button onclick="openCalibrator()" id="btn-open-calibrator" class="btn btn--ghost btn--block btn--sm" title="Teste o leitor local com uma carta conhecida antes de distribuir">
+                        <svg class="icon"><use href="#i-check"/></svg> Calibrar leitor com uma carta de teste
+                    </button>
+                </div>
+                <div id="camera-footer-calibrate" class="camera-footer__stack hidden">
+                    <button onclick="captureCalibrationCard()" id="btn-cal-capture" class="btn btn--gold btn--lg btn--block">
+                        <svg class="icon"><use href="#i-camera"/></svg> Ler carta de teste
+                    </button>
+                    <button onclick="finishCalibration()" id="btn-cal-continue" class="btn btn--emerald btn--block hidden">
+                        <svg class="icon"><use href="#i-check"/></svg> Está certo — continuar
+                    </button>
+                    <div class="camera-footer__row">
+                        <label class="btn btn--dark btn--sm cal-file-btn" title="Usar uma foto da galeria ou tirar foto pelo seletor do aparelho">
+                            <svg class="icon"><use href="#i-upload"/></svg> Escolher foto
+                            <input type="file" id="cal-file-input" accept="image/*" class="cal-file-input" onchange="handleCalibrationFile(event)">
+                        </label>
+                        <button type="button" onclick="exitCalibration()" id="btn-cal-back" class="btn btn--dark btn--sm">
+                            <svg class="icon"><use href="#i-close"/></svg> Voltar
+                        </button>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: PAREAMENTO PC + CELULAR ==================== -->
+    <div id="modal-pair" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pair-modal-title">
+        <div class="modal-card modal-card--sm">
+            <header class="modal-head">
+                <div class="modal-head__copy">
+                    <span class="eyebrow">Dealer remoto</span>
+                    <h3 id="pair-modal-title">Parear celular</h3>
+                </div>
+                <button onclick="closeModal('modal-pair')" class="icon-btn" aria-label="Fechar">
+                    <svg class="icon"><use href="#i-close"/></svg>
+                </button>
+            </header>
+
+            <div class="modal-body stack">
+                <p class="modal-text">
+                    Use o PC como <strong>mesa principal</strong> e o celular no tripé como <strong>scanner do dealer</strong> via WebRTC P2P — funciona direto no GitHub Pages, sem servidor próprio.
+                </p>
+
+                <div class="pair-box">
+                    <div id="qrcode-box" class="qr-frame"></div>
+                    <div class="pair-code">
+                        <span class="eyebrow">Código da sala</span>
+                        <div class="pair-code__row">
+                            <code id="host-room-code">Gerando...</code>
+                            <button onclick="copyRoomLink()" class="btn btn--ghost btn--xs">
+                                <svg class="icon"><use href="#i-copy"/></svg> Copiar link
+                            </button>
+                        </div>
+                        <p id="host-peer-status" class="pair-status">Aguardando celular conectar...</p>
+                    </div>
+                </div>
+
+                <div class="pair-join">
+                    <label for="input-join-code" class="field-label">Está no celular? Conecte-se a um PC</label>
+                    <div class="pair-join__row">
+                        <input id="input-join-code" type="text" placeholder="Cole o código da sala..." class="input" autocomplete="off" spellcheck="false">
+                        <button onclick="joinAsScannerManual()" class="btn btn--gold btn--sm">Conectar</button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- ==================== MODAL: CLUBE & ASSENTOS ==================== -->
-    <div id="modal-club" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
-        <div class="bg-felt-950 border border-gold-500/40 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-                <div>
-                    <h3 class="font-serif font-bold text-lg text-gold-300">👥 Clube & Assentos da Mesa</h3>
-                    <p class="text-xs text-slate-400">Escolha até 5 IAs para sentar com você (saldos são salvos automaticamente).</p>
+    <div id="modal-club" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="club-modal-title">
+        <div class="modal-card modal-card--md">
+            <header class="modal-head">
+                <div class="modal-head__copy">
+                    <span class="eyebrow">Seu elenco</span>
+                    <h3 id="club-modal-title">Clube &amp; assentos da mesa</h3>
+                    <p class="modal-sub">Escolha até 5 IAs para sentar com você. Os saldos são salvos automaticamente.</p>
                 </div>
-                <button onclick="closeModal('modal-club')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20">✕</button>
-            </div>
+                <button onclick="closeModal('modal-club')" class="icon-btn" aria-label="Fechar">
+                    <svg class="icon"><use href="#i-close"/></svg>
+                </button>
+            </header>
 
-            <div class="p-4 overflow-y-auto space-y-4">
-                <!-- Configurações da Mesa -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-black/35 p-3 rounded-2xl border border-white/10">
-                    <label class="flex items-center justify-between gap-2 text-xs">
-                        <span class="font-semibold text-emerald-200">Mesa Viva (Entradas Aleatórias)</span>
-                        <input type="checkbox" id="toggle-living-table" onchange="saveClubSettings()" class="w-4 h-4 accent-gold-500">
+            <div class="modal-body stack">
+                <div class="club-settings">
+                    <label class="setting-tile setting-tile--check">
+                        <span class="setting-tile__label">Mesa viva</span>
+                        <span class="setting-tile__hint">Entradas e saídas aleatórias</span>
+                        <input type="checkbox" id="toggle-living-table" onchange="saveClubSettings()" class="switch">
                     </label>
-                    <div class="flex items-center justify-between gap-2 text-xs">
-                        <span class="font-semibold text-emerald-200">Blinds:</span>
-                        <select id="select-blinds" onchange="saveClubSettings()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
+                    <label class="setting-tile">
+                        <span class="setting-tile__label">Blinds</span>
+                        <select id="select-blinds" onchange="saveClubSettings()" class="select">
                             <option value="10,20">$10 / $20</option>
                             <option value="25,50">$25 / $50</option>
                             <option value="50,100">$50 / $100</option>
                         </select>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 text-xs">
-                        <span class="font-semibold text-emerald-200">Seu Saldo: <strong id="club-human-stack" class="text-gold-300">$1000</strong></span>
-                        <button onclick="rebuyPlayer('human')" class="px-2.5 py-1 rounded-lg bg-gold-500/20 border border-gold-500/50 text-gold-300 font-bold hover:bg-gold-500/30">+ Rebuy $1k</button>
+                    </label>
+                    <div class="setting-tile">
+                        <span class="setting-tile__label">Seu saldo: <strong id="club-human-stack">$1000</strong></span>
+                        <button onclick="rebuyPlayer('human')" class="btn btn--ghost btn--xs">+ Rebuy $1k</button>
                     </div>
                 </div>
 
-                <!-- Lista dos 8 Personagens -->
-                <div id="club-roster-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <!-- Renderizado via JS -->
-                </div>
+                <div id="club-roster-grid" class="roster-grid"></div>
             </div>
         </div>
     </div>
 
-    <!-- ==================== MODAL: RECORDES, RANKING & CONQUISTAS ==================== -->
-    <div id="modal-records" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
-        <div class="bg-felt-950 border border-gold-500/40 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-                <h3 class="font-serif font-bold text-lg text-gold-300">🏆 Ranking, Recordes & Conquistas</h3>
-                <button onclick="closeModal('modal-records')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20">✕</button>
-            </div>
+    <!-- ==================== MODAL: RECORDES & CONQUISTAS ==================== -->
+    <div id="modal-records" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="records-modal-title">
+        <div class="modal-card modal-card--md">
+            <header class="modal-head">
+                <div class="modal-head__copy">
+                    <span class="eyebrow">Hall da fama</span>
+                    <h3 id="records-modal-title">Ranking, recordes &amp; conquistas</h3>
+                </div>
+                <button onclick="closeModal('modal-records')" class="icon-btn" aria-label="Fechar">
+                    <svg class="icon"><use href="#i-close"/></svg>
+                </button>
+            </header>
 
-            <div class="p-4 overflow-y-auto space-y-5">
-                <!-- Hall de Recordes -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="records-hall-grid"></div>
+            <div class="modal-body stack">
+                <div class="records-grid" id="records-hall-grid"></div>
 
-                <!-- Ranking de Saldos -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">💰 Ranking Geral do Clube</h4>
-                    <div class="bg-black/35 rounded-2xl border border-white/10 overflow-hidden">
-                        <table class="w-full text-xs text-left">
-                            <thead class="bg-white/5 text-slate-400">
+                <section>
+                    <h4 class="section-title">Ranking geral do clube</h4>
+                    <div class="table-wrap">
+                        <table class="ranking-table">
+                            <thead>
                                 <tr>
-                                    <th class="p-2.5">#</th>
-                                    <th class="p-2.5">Jogador</th>
-                                    <th class="p-2.5 text-right">Saldo</th>
-                                    <th class="p-2.5 text-right">Vitórias</th>
-                                    <th class="p-2.5 text-right hidden sm:table-cell">Maior Pote</th>
-                                    <th class="p-2.5 text-right hidden sm:table-cell">Rebuys</th>
+                                    <th>#</th>
+                                    <th>Jogador</th>
+                                    <th class="ta-r">Saldo</th>
+                                    <th class="ta-r">Vitórias</th>
+                                    <th class="ta-r hide-sm">Maior pote</th>
+                                    <th class="ta-r hide-sm">Rebuys</th>
                                 </tr>
                             </thead>
-                            <tbody id="ranking-tbody" class="divide-y divide-white/5"></tbody>
+                            <tbody id="ranking-tbody"></tbody>
                         </table>
                     </div>
-                </div>
+                </section>
 
-                <!-- Conquistas -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">🎖️ Medalhas do Clube</h4>
-                    <div id="achievements-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-                </div>
+                <section>
+                    <h4 class="section-title">Medalhas do clube</h4>
+                    <div id="achievements-grid" class="achievements-grid"></div>
+                </section>
 
-                <!-- Backup JSON -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
-                    <span class="text-xs text-slate-400">Backup dos saldos e recordes (GitHub Pages):</span>
-                    <div class="flex gap-2">
-                        <button onclick="exportClubBackup()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">⬇ Exportar JSON</button>
-                        <label class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer">
-                            ⬆ Importar JSON
-                            <input type="file" accept=".json" onchange="importClubBackup(event)" class="hidden">
+                <div class="backup-row">
+                    <span class="backup-row__text">Backup dos saldos e recordes</span>
+                    <div class="backup-row__btns">
+                        <button onclick="exportClubBackup()" class="btn btn--ghost btn--xs">
+                            <svg class="icon"><use href="#i-download"/></svg> Exportar JSON
+                        </button>
+                        <label class="btn btn--ghost btn--xs">
+                            <svg class="icon"><use href="#i-upload"/></svg> Importar JSON
+                            <input type="file" accept=".json" onchange="importClubBackup(event)" hidden>
                         </label>
                     </div>
                 </div>
@@ -516,1969 +498,66 @@
     </div>
 
     <!-- ==================== MODAL: CONFIGURAÇÕES DE IA ==================== -->
-    <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
-        <div class="bg-felt-950 border border-gold-500/40 rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-                <h3 class="font-serif font-bold text-lg text-gold-300">⚙️ Motores de IA (Gemini & DeepSeek)</h3>
-                <button onclick="closeModal('modal-settings')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20">✕</button>
-            </div>
-
-            <div class="p-4 overflow-y-auto space-y-4 text-xs">
-                <!-- Gemini -->
-                <div class="bg-black/35 border border-emerald-800/60 rounded-2xl p-3.5 space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <span class="font-bold text-sm text-emerald-300">✨ Google Gemini Flash (Olho + Jogador)</span>
-                        <span class="px-2 py-0.5 rounded-full bg-emerald-900/80 text-emerald-200 text-[10px] font-semibold">Pré-configurado</span>
-                    </div>
-                    <p class="text-slate-400 leading-relaxed">Usado para ler as fotos do baralho (visão → texto) e também para jogar. No preview funciona sem chave; no GitHub Pages, cole sua chave gratuita do Google AI Studio.</p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-slate-400 mb-1">Gemini API Key (opcional aqui)</label>
-                            <input id="cfg-gemini-key" type="password" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-gold-400">
-                        </div>
-                        <div>
-                            <label class="block text-slate-400 mb-1">Modelo Gemini</label>
-                            <input id="cfg-gemini-model" type="text" placeholder="gemini-3-flash-preview" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-gold-400">
-                        </div>
-                    </div>
+    <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+        <div class="modal-card modal-card--sm">
+            <header class="modal-head">
+                <div class="modal-head__copy">
+                    <span class="eyebrow">Inteligência da mesa</span>
+                    <h3 id="settings-modal-title">Motores de IA</h3>
                 </div>
-
-                <!-- DeepSeek -->
-                <div class="bg-black/35 border border-indigo-800/60 rounded-2xl p-3.5 space-y-2.5">
-                    <span class="font-bold text-sm text-indigo-300">🐋 DeepSeek / API OpenAI-Compatível (Texto)</span>
-                    <p class="text-slate-400">Recebe apenas texto compacto das cartas e apostas para economizar tokens.</p>
-                    <div class="space-y-2">
-                        <div>
-                            <label class="block text-slate-400 mb-1">Base URL</label>
-                            <input id="cfg-deepseek-url" type="text" placeholder="https://api.deepseek.com/v1/chat/completions" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-gold-400">
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <div>
-                                <label class="block text-slate-400 mb-1">API Key</label>
-                                <input id="cfg-deepseek-key" type="password" placeholder="sk-..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-gold-400">
-                            </div>
-                            <div>
-                                <label class="block text-slate-400 mb-1">Modelo</label>
-                                <input id="cfg-deepseek-model" type="text" placeholder="deepseek-chat" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-gold-400">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Distribuição -->
-                <div class="bg-black/35 border border-white/10 rounded-2xl p-3.5 space-y-2.5">
-                    <label class="block font-bold text-sm text-gold-300">🎲 Distribuição de Motores na Mesa</label>
-                    <select id="cfg-engine-mode" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-gold-400">
-                        <option value="random">Aleatório / Misterioso (Mistura Gemini + DeepSeek)</option>
-                        <option value="gemini">Apenas Gemini Flash</option>
-                        <option value="deepseek">Apenas DeepSeek (com fallback)</option>
-                    </select>
-                    <label class="flex items-center gap-2 text-slate-300 pt-1 cursor-pointer">
-                        <input type="checkbox" id="cfg-show-engines" class="w-4 h-4 accent-gold-500">
-                        <span>Mostrar selo do motor (Gemini/DeepSeek) nos assentos</span>
-                    </label>
-                </div>
-
-                <button onclick="saveAISettings()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-gold-500 to-amber-500 text-felt-950 font-extrabold text-sm shadow-lg active:scale-95 transition">
-                    💾 Salvar Configurações de IA
+                <button onclick="closeModal('modal-settings')" class="icon-btn" aria-label="Fechar">
+                    <svg class="icon"><use href="#i-close"/></svg>
                 </button>
+            </header>
+
+            <div class="modal-body stack">
+                <div class="engine-card engine-card--local">
+                    <div class="engine-card__head">
+                        <span class="engine-card__title">Leitor Local de Cartas</span>
+                        <span class="badge badge--gold">No aparelho</span>
+                    </div>
+                    <p class="modal-text">Detecta as cartas na foto, corrige a perspectiva e lê valor + naipe direto no dispositivo — sem enviar imagens e sem depender de API.</p>
+                    <label class="field">
+                        <span class="field-label">Motor de leitura das fotos</span>
+                        <select id="cfg-vision-mode" class="select">
+                            <option value="local">Leitor Local (recomendado — no aparelho)</option>
+                            <option value="local-gemini">Leitor Local + Gemini como reserva</option>
+                            <option value="gemini">Gemini Flash (nuvem)</option>
+                        </select>
+                    </label>
+                    <button type="button" onclick="openCalibratorFromSettings()" class="btn btn--ghost btn--block btn--sm">
+                        <svg class="icon"><use href="#i-camera"/></svg> Calibrar leitor com uma carta de teste
+                    </button>
+                </div>
+
+                <div id="providers-list" class="providers-list"></div>
+                <button type="button" onclick="addCustomProviderCard()" class="btn btn--ghost btn--block btn--sm">
+                    + Adicionar provedor personalizado (OpenAI compatível)
+                </button>
+
+                <div class="engine-card engine-card--pool">
+                    <div class="engine-card__head">
+                        <span class="engine-card__title">Ciclo gratuito com troca automática</span>
+                        <span class="badge badge--emerald">Failover</span>
+                    </div>
+                    <p class="modal-text">A cada jogada um provedor ativo diferente assume, recebendo todo o contexto da mão (cartas, pote, apostas, histórico e falas). Se a cota diária ou por minuto acabar, ele entra em descanso e o próximo provedor gratuito continua a mão de onde parou.</p>
+                    <label class="check-row">
+                        <input type="checkbox" id="cfg-show-engines" class="switch">
+                        <span>Mostrar nos assentos qual provedor respondeu pela IA</span>
+                    </label>
+                    <p class="modal-text">As falas e reações dos personagens (balões na mesa) são decididas organicamente pelo modelo de texto, sem frases prontas. Sem provedor configurado, as IAs jogam pelo fallback local em silêncio. Suas chaves ficam salvas apenas neste navegador.</p>
+                </div>
+
+                <button onclick="saveAISettings()" class="btn btn--gold btn--block btn--lg">Salvar configurações de IA</button>
             </div>
         </div>
     </div>
 
-    <script>
-    /* =========================================================================
-       MESA CEGA — POKER CLUB (TEXAS HOLD'EM + BARALHO FÍSICO + IA)
-       ========================================================================= */
-
-    // ---------- 1. CONSTANTES E ELENCO DE 8 PERSONAGENS ----------
-    const STORAGE_KEY = 'mesa_cega_club_v1';
-    const SUITS = ['s', 'h', 'd', 'c'];
-    const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
-    const RANK_VALUE = { '2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'T':10,'J':11,'Q':12,'K':13,'A':14 };
-    const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
-    const SUIT_COLOR = { s: 'text-slate-900', c: 'text-slate-900', h: 'text-rose-600', d: 'text-rose-600' };
-
-    const DEFAULT_ROSTER = [
-        {
-            id: 'valdir', name: 'Valdir "Rocha"', style: 'Tight-Passive', color: '#64748b', emoji: '🪨',
-            stats: { agg: 25, bluff: 10, risk: 20 },
-            prompt: 'Você é Valdir "Rocha", jogador muito cauteloso (Tight-Passive). Só entra em potes com cartas boas, quase nunca blefa, prefere dar check/call e só dá raise com mão muito forte. Fale pouco e de forma séria.'
-        },
-        {
-            id: 'camila', name: 'Camila "Navalha"', style: 'Tight-Aggressive', color: '#e11d48', emoji: '🗡️',
-            stats: { agg: 85, bluff: 55, risk: 65 },
-            prompt: 'Você é Camila "Navalha", jogadora seletiva e cirúrgica (Tight-Aggressive / Shark). Pune fraqueza, faz apostas bem calculadas e adora pressionar no river. Fala curta, confiante e afiada.'
-        },
-        {
-            id: 'beto', name: 'Beto "Fumaça"', style: 'Loose-Aggressive', color: '#f59e0b', emoji: '💨',
-            stats: { agg: 80, bluff: 90, risk: 80 },
-            prompt: 'Você é Beto "Fumaça", malandro e blefeiro (Loose-Aggressive). Entra em muitos potes, adora dar raise em mesas perigosas e contar história para assustar os outros. Fala bem-humorada e provocadora.'
-        },
-        {
-            id: 'lurdes', name: 'Dona Lurdes', style: 'Calling Station', color: '#a855f7', emoji: '☕',
-            stats: { agg: 20, bluff: 15, risk: 45 },
-            prompt: 'Você é Dona Lurdes, simpática mas teimosa (Calling Station). Adora pagar para ver o river, muito difícil de assustar com blefe, raramente dá raise a menos que tenha um monstro. Fala acolhedora de tia de clube.'
-        },
-        {
-            id: 'rafa', name: 'Rafa "Coringa"', style: 'Maníaco / Alto Risco', color: '#10b981', emoji: '🃏',
-            stats: { agg: 95, bluff: 80, risk: 95 },
-            prompt: 'Você é Rafa "Coringa", imprevisível e de altíssimo risco (Maníaco). Adora jogadas ousadas, overbets e all-ins fora do padrão para causar caos na mesa. Fala agitada e divertida.'
-        },
-        {
-            id: 'tadeu', name: 'Tadeu "Lobo"', style: 'Tricky / Slow-play', color: '#3b82f6', emoji: '🐺',
-            stats: { agg: 60, bluff: 65, risk: 55 },
-            prompt: 'Você é Tadeu "Lobo", estrategista ardiloso (Tricky). Adora esconder mãos fortes dando check-call e armar armadilhas (check-raise) no turn ou river. Fala calma e misteriosa.'
-        },
-        {
-            id: 'nanda', name: 'Nanda "Fria"', style: 'Equilibrada / GTO', color: '#06b6d4', emoji: '🧊',
-            stats: { agg: 70, bluff: 50, risk: 50 },
-            prompt: 'Você é Nanda "Fria", jogadora matemática e equilibrada. Calcula pot odds, difícil de ler, blefa na medida certa e não se abala. Fala objetiva e analítica.'
-        },
-        {
-            id: 'arnaldo', name: 'Seu Arnaldo', style: 'Old-School', color: '#d97706', emoji: '🎩',
-            stats: { agg: 65, bluff: 35, risk: 40 },
-            prompt: 'Você é Seu Arnaldo, veterano das antigas (Old-School). Respeita muito pares altos e Ás-Rei, gosta de mini-raises clássicos e provoca os mais novos na mesa. Fala nostálgica.'
-        }
-    ];
-
-    const ACHIEVEMENTS_DEF = [
-        { id: 'first_win', icon: '🩸', name: 'Primeira Sangria', desc: 'Vença sua primeira mão na mesa' },
-        { id: 'hot_streak', icon: '🔥', name: 'Pé Quente', desc: 'Vença 3 mãos seguidas' },
-        { id: 'whale_pot', icon: '🐳', name: 'Baleia', desc: 'Ganhe um pote acima de $500' },
-        { id: 'monster_hand', icon: '👑', name: 'Mão Monstro', desc: 'Faça Full House ou melhor' },
-        { id: 'allin_survivor', icon: '⚡', name: 'Sobrevivente All-In', desc: 'Vença uma mão indo All-In' },
-        { id: 'club_leader', icon: '🏆', name: 'Líder do Clube', desc: 'Assuma o #1 do ranking de saldo' }
-    ];
-
-    // ---------- 2. ESTADO PERSISTENTE DO CLUBE ----------
-    let clubData = loadClubData();
-
-    function createDefaultClubData() {
-        const profiles = {
-            human: { id: 'human', name: 'Você', bankroll: 1000, hands: 0, wins: 0, biggestPot: 0, rebuys: 0 }
-        };
-        DEFAULT_ROSTER.forEach(c => {
-            profiles[c.id] = { id: c.id, name: c.name, bankroll: 1000, hands: 0, wins: 0, biggestPot: 0, rebuys: 0 };
-        });
-        return {
-            profiles,
-            seatedIds: ['valdir', 'camila', 'beto'], // 3 IAs padrão
-            livingTable: true,
-            smallBlind: 10,
-            bigBlind: 20,
-            handCount: 0,
-            winStreak: 0,
-            records: {
-                biggestPot: { value: 0, winner: '-' },
-                bestHand: { rank: 0, name: '-', winner: '-' },
-                bestStreak: { value: 0, winner: 'Você' },
-                biggestBluff: { value: 0, winner: '-' }
-            },
-            achievements: [],
-            aiConfig: {
-                geminiKey: '',
-                geminiModel: 'gemini-3-flash-preview',
-                deepseekUrl: 'https://api.deepseek.com/v1/chat/completions',
-                deepseekKey: '',
-                deepseekModel: 'deepseek-chat',
-                engineMode: 'random',
-                showEngines: false
-            }
-        };
-    }
-
-    function loadClubData() {
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return createDefaultClubData();
-            const parsed = JSON.parse(raw);
-            const def = createDefaultClubData();
-            // Mescla segura para garantir novos campos
-            return {
-                ...def,
-                ...parsed,
-                profiles: { ...def.profiles, ...(parsed.profiles || {}) },
-                records: { ...def.records, ...(parsed.records || {}) },
-                aiConfig: { ...def.aiConfig, ...(parsed.aiConfig || {}) }
-            };
-        } catch (e) {
-            return createDefaultClubData();
-        }
-    }
-
-    function saveClubData() {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(clubData));
-        } catch (e) {
-            console.warn('Erro ao salvar localStorage:', e);
-        }
-    }
-
-    // ---------- 3. ESTADO DA MÃO ATUAL ----------
-    let game = {
-        phase: 'idle', // idle, deal_ai, preflop, scan_flop, flop, scan_turn, turn, scan_river, river, scan_human_showdown, showdown
-        players: [], // { id, name, isHuman, stack, holeCards:[], bet:0, totalBet:0, folded:false, allIn:false, acted:false, engine:'gemini'|'deepseek'|'local', talk:'', lastAction:'' }
-        dealerIdx: 0,
-        turnIdx: -1,
-        pot: 0,
-        currentBet: 0,
-        minRaise: 20,
-        communityCards: [],
-        usedCards: new Set(), // Validação rigorosa de baralho físico único
-        scanQueue: [], // Lista de alvos de escaneamento
-        currentScanTask: null, // { type:'ai_hole'|'board'|'human_showdown', playerId, count, blind, label }
-        handHistory: [],
-        aiThinking: false
-    };
-
-    // ---------- 4. ÁUDIO SINTÉTICO (WEB AUDIO API) ----------
-    let isMuted = false;
-    let audioCtx = null;
-
-    function getAudioCtx() {
-        if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
-        }
-        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-        return audioCtx;
-    }
-
-    function playSound(type) {
-        if (isMuted) return;
-        try {
-            const ctx = getAudioCtx();
-            if (!ctx) return;
-            const now = ctx.currentTime;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-
-            if (type === 'chip') {
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(1600, now);
-                osc.frequency.exponentialRampToValueAtTime(900, now + 0.06);
-                gain.gain.setValueAtTime(0.14, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-                osc.start(now); osc.stop(now + 0.07);
-            } else if (type === 'card') {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(420, now);
-                osc.frequency.exponentialRampToValueAtTime(180, now + 0.08);
-                gain.gain.setValueAtTime(0.08, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-                osc.start(now); osc.stop(now + 0.08);
-            } else if (type === 'beep') {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, now);
-                osc.frequency.setValueAtTime(1180, now + 0.09);
-                gain.gain.setValueAtTime(0.16, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-                osc.start(now); osc.stop(now + 0.22);
-            } else if (type === 'win') {
-                [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-                    const o = ctx.createOscillator();
-                    const g = ctx.createGain();
-                    o.connect(g); g.connect(ctx.destination);
-                    o.type = 'triangle';
-                    o.frequency.setValueAtTime(freq, now + i * 0.09);
-                    g.gain.setValueAtTime(0.12, now + i * 0.09);
-                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.28);
-                    o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.28);
-                });
-            }
-        } catch (e) {}
-    }
-
-    function toggleMute() {
-        isMuted = !isMuted;
-        document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
-    }
-
-    // ---------- 5. UTILITÁRIOS DE UI & TOASTS ----------
-    function showToast(msg, type = 'info') {
-        const container = document.getElementById('toast-container');
-        const el = document.createElement('div');
-        const colors = {
-            info: 'bg-slate-900/95 border-gold-500/50 text-white',
-            success: 'bg-emerald-950/95 border-emerald-500/70 text-emerald-100',
-            warn: 'bg-amber-950/95 border-amber-500/70 text-amber-100',
-            error: 'bg-rose-950/95 border-rose-500/70 text-rose-100'
-        };
-        el.className = `pointer-events-auto px-3.5 py-2.5 rounded-2xl border shadow-xl text-xs font-semibold animate-pop ${colors[type] || colors.info}`;
-        el.textContent = msg;
-        container.appendChild(el);
-        setTimeout(() => {
-            el.style.opacity = '0';
-            el.style.transition = 'opacity 0.3s';
-            setTimeout(() => el.remove(), 300);
-        }, 3600);
-    }
-
-    function addLog(msg, tone = 'normal') {
-        const log = document.getElementById('game-log');
-        const line = document.createElement('div');
-        const cls = tone === 'gold' ? 'text-gold-300 font-bold' : tone === 'emerald' ? 'text-emerald-300' : tone === 'rose' ? 'text-rose-300' : 'text-slate-300';
-        line.className = cls;
-        line.textContent = `• ${msg}`;
-        log.appendChild(line);
-        log.scrollTop = log.scrollHeight;
-    }
-
-    function openModal(id) {
-        if (id === 'modal-club') renderClubModal();
-        if (id === 'modal-records') renderRecordsModal();
-        if (id === 'modal-settings') loadSettingsIntoForm();
-        if (id === 'modal-pair') initHostPeerIfNeeded();
-        document.getElementById(id).classList.remove('hidden');
-    }
-
-    function closeModal(id) {
-        document.getElementById(id).classList.add('hidden');
-    }
-
-    function renderCardHTML(code, size = 'md') {
-        if (!code || code === 'BACK') {
-            const dims = size === 'sm' ? 'w-8 sm:w-9' : size === 'lg' ? 'w-14 sm:w-16' : 'w-11 sm:w-13';
-            return `<div class="playing-card-back ${dims} rounded-lg flex items-center justify-center shrink-0"><span class="text-gold-400/70 text-xs">♠</span></div>`;
-        }
-        const rank = code[0] === 'T' ? '10' : code[0];
-        const suit = code[1];
-        const sym = SUIT_SYMBOL[suit] || '?';
-        const color = SUIT_COLOR[suit] || 'text-slate-900';
-        const dims = size === 'sm' ? 'w-8 sm:w-9 text-xs' : size === 'lg' ? 'w-14 sm:w-16 text-lg' : 'w-11 sm:w-14 text-sm sm:text-base';
-        return `
-            <div class="playing-card ${dims} rounded-lg flex flex-col items-center justify-center font-extrabold ${color} shrink-0 select-none animate-pop">
-                <span class="leading-none">${rank}</span>
-                <span class="leading-none mt-0.5">${sym}</span>
-            </div>
-        `;
-    }
-
-    // ---------- 6. ENGINE DE AVALIAÇÃO DE MÃOS (7 CARTAS EXATO) ----------
-    const HAND_NAMES = [
-        'Carta Alta', 'Par', 'Dois Pares', 'Trinca', 'Sequência',
-        'Flush', 'Full House', 'Quadra', 'Straight Flush', 'Royal Flush'
-    ];
-
-    function evaluate5(cards) {
-        const vals = cards.map(c => RANK_VALUE[c[0]]).sort((a, b) => b - a);
-        const suits = cards.map(c => c[1]);
-        const isFlush = suits.every(s => s === suits[0]);
-
-        // Contagem de valores
-        const counts = {};
-        vals.forEach(v => counts[v] = (counts[v] || 0) + 1);
-        const groups = Object.entries(counts)
-            .map(([v, c]) => ({ v: Number(v), c }))
-            .sort((a, b) => b.c - a.c || b.v - a.v);
-
-        // Sequência (inclusive A-2-3-4-5)
-        let isStraight = false;
-        let straightHigh = 0;
-        if (groups.length === 5) {
-            if (vals[0] - vals[4] === 4) {
-                isStraight = true;
-                straightHigh = vals[0];
-            } else if (vals[0] === 14 && vals[1] === 5 && vals[2] === 4 && vals[3] === 3 && vals[4] === 2) {
-                isStraight = true;
-                straightHigh = 5;
-            }
-        }
-
-        let category = 0;
-        let tiebreakers = [];
-
-        if (isStraight && isFlush) {
-            category = straightHigh === 14 ? 9 : 8;
-            tiebreakers = [straightHigh];
-        } else if (groups[0].c === 4) {
-            category = 7;
-            tiebreakers = [groups[0].v, groups[1].v];
-        } else if (groups[0].c === 3 && groups[1].c === 2) {
-            category = 6;
-            tiebreakers = [groups[0].v, groups[1].v];
-        } else if (isFlush) {
-            category = 5;
-            tiebreakers = vals;
-        } else if (isStraight) {
-            category = 4;
-            tiebreakers = [straightHigh];
-        } else if (groups[0].c === 3) {
-            category = 3;
-            tiebreakers = [groups[0].v, groups[1].v, groups[2].v];
-        } else if (groups[0].c === 2 && groups[1].c === 2) {
-            category = 2;
-            tiebreakers = [groups[0].v, groups[1].v, groups[2].v];
-        } else if (groups[0].c === 2) {
-            category = 1;
-            tiebreakers = [groups[0].v, groups[1].v, groups[2].v, groups[3].v];
-        } else {
-            category = 0;
-            tiebreakers = vals;
-        }
-
-        // Score numérico único comparável
-        let score = category * 1e10;
-        tiebreakers.forEach((v, idx) => {
-            score += v * Math.pow(15, 4 - idx);
-        });
-        return { category, name: HAND_NAMES[category], score, tiebreakers };
-    }
-
-    function evaluateBestHand(cards) {
-        if (cards.length < 5) return { category: 0, name: 'Carta Alta', score: 0 };
-        let best = null;
-        const n = cards.length;
-        for (let a = 0; a < n - 4; a++)
-        for (let b = a + 1; b < n - 3; b++)
-        for (let c = b + 1; c < n - 2; c++)
-        for (let d = c + 1; d < n - 1; d++)
-        for (let e = d + 1; e < n; e++) {
-            const res = evaluate5([cards[a], cards[b], cards[c], cards[d], cards[e]]);
-            if (!best || res.score > best.score) best = res;
-        }
-        return best;
-    }
-
-    // ---------- 7. INTEGRAÇÃO COM IA (GEMINI FLASH VISÃO + TEXTO & DEEPSEEK) ----------
-    async function fetchWithBackoff(url, options, maxRetries = 3) {
-        let delay = 1000;
-        for (let i = 0; i <= maxRetries; i++) {
-            try {
-                const res = await fetch(url, options);
-                if (res.ok) return await res.json();
-                if (res.status === 429 || res.status >= 500) {
-                    if (i < maxRetries) {
-                        await new Promise(r => setTimeout(r, delay));
-                        delay *= 2;
-                        continue;
-                    }
-                }
-                const errText = await res.text();
-                throw new Error(`HTTP ${res.status}: ${errText.slice(0, 120)}`);
-            } catch (err) {
-                if (i === maxRetries) throw err;
-                await new Promise(r => setTimeout(r, delay));
-                delay *= 2;
-            }
-        }
-    }
-
-    // Leitura de Cartas via Gemini Flash (Imagem -> JSON estrito)
-    async function readCardsWithGeminiVision(base64Jpeg, expectedCount) {
-        const apiKey = clubData.aiConfig.geminiKey || '';
-        const model = clubData.aiConfig.geminiModel || 'gemini-3-flash-preview';
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-        const prompt = `Identifique exatamente ${expectedCount} carta(s) de baralho físico nesta imagem.
-Retorne APENAS JSON no formato {"cards": ["As", "Kd"]} usando códigos padrão:
-Valores: 2, 3, 4, 5, 6, 7, 8, 9, T (para 10), J, Q, K, A.
-Naipes: s (espadas ♠), h (copas ♥), d (ouros ♦), c (paus ♣).
-Se não conseguir ver com clareza ${expectedCount} carta(s), retorne {"cards": []}.`;
-
-        const payload = {
-            contents: [{
-                role: 'user',
-                parts: [
-                    { text: prompt },
-                    { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } }
-                ]
-            }],
-            generationConfig: {
-                responseMimeType: 'application/json',
-                responseSchema: {
-                    type: 'OBJECT',
-                    properties: {
-                        cards: {
-                            type: 'ARRAY',
-                            items: { type: 'STRING' }
-                        }
-                    },
-                    required: ['cards']
-                }
-            }
-        };
-
-        const data = await fetchWithBackoff(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsed = JSON.parse(text);
-        const valid = (parsed.cards || [])
-            .map(c => c.trim())
-            .filter(c => /^[2-9TJQKA][shdc]$/.test(c));
-        return [...new Set(valid)];
-    }
-
-    // Decisão de Pôquer da IA (Apenas Texto Compacto)
-    async function getAIPokerDecision(player) {
-        const charInfo = DEFAULT_ROSTER.find(c => c.id === player.id) || DEFAULT_ROSTER[0];
-        const toCall = Math.max(0, game.currentBet - player.bet);
-        const canCheck = toCall === 0;
-        const minRaiseTotal = Math.min(player.stack + player.bet, Math.max(game.currentBet + game.minRaise, clubData.bigBlind * 2));
-
-        const compactState = `Fase: ${game.phase.toUpperCase()}
-Suas cartas privadas: ${player.holeCards.join(' ')}
-Mesa: ${game.communityCards.length ? game.communityCards.join(' ') : 'Nenhuma'}
-Pote: $${game.pot} | Para pagar (call): $${toCall} | Seu stack: $${player.stack} | Sua aposta atual: $${player.bet}
-Raise mínimo total: $${minRaiseTotal}
-Jogadores ativos: ${game.players.filter(p => !p.folded).map(p => `${p.name}($${p.stack})`).join(', ')}
-Histórico recente: ${game.handHistory.slice(-5).join(' | ')}`;
-
-        const systemPrompt = `${charInfo.prompt}
-REGRAS:
-1. Você está jogando Texas Hold'em. Nunca revele suas cartas na fala.
-2. Responda APENAS um JSON válido com:
-{"action": "fold"|"check"|"call"|"raise", "amount": numero_inteiro_aposta_total_se_raise, "table_talk": "frase curta em PT-BR (max 65 caracteres)"}
-3. Se toCall == 0, não dê fold (use check ou raise). Se não tiver fichas para raise, use call ou check.`;
-
-        let decision = null;
-
-        try {
-            if (player.engine === 'deepseek' && clubData.aiConfig.deepseekKey) {
-                decision = await callDeepSeekDecision(systemPrompt, compactState);
-            } else if (player.engine === 'gemini') {
-                decision = await callGeminiDecision(systemPrompt, compactState);
-            }
-        } catch (err) {
-            console.warn(`Fallback local para ${player.name} (${player.engine}):`, err.message);
-        }
-
-        if (!decision || !['fold', 'check', 'call', 'raise'].includes(decision.action)) {
-            decision = localHeuristicDecision(player, charInfo, toCall, minRaiseTotal);
-        }
-
-        // Sanitização final das regras
-        if (canCheck && decision.action === 'fold') decision.action = 'check';
-        if (!canCheck && decision.action === 'check') decision.action = 'call';
-        if (decision.action === 'raise') {
-            if (player.stack <= toCall) {
-                decision.action = 'call';
-            } else {
-                const maxTotal = player.stack + player.bet;
-                decision.amount = Math.max(minRaiseTotal, Math.min(maxTotal, Math.round((decision.amount || minRaiseTotal) / 10) * 10));
-            }
-        }
-        return decision;
-    }
-
-    async function callGeminiDecision(systemPrompt, userPrompt) {
-        const apiKey = clubData.aiConfig.geminiKey || '';
-        const model = clubData.aiConfig.geminiModel || 'gemini-3-flash-preview';
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-        const payload = {
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            generationConfig: {
-                responseMimeType: 'application/json',
-                responseSchema: {
-                    type: 'OBJECT',
-                    properties: {
-                        action: { type: 'STRING' },
-                        amount: { type: 'INTEGER' },
-                        table_talk: { type: 'STRING' }
-                    },
-                    required: ['action', 'table_talk']
-                }
-            }
-        };
-
-        const data = await fetchWithBackoff(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-        return JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-    }
-
-    async function callDeepSeekDecision(systemPrompt, userPrompt) {
-        const url = clubData.aiConfig.deepseekUrl || 'https://api.deepseek.com/v1/chat/completions';
-        const model = clubData.aiConfig.deepseekModel || 'deepseek-chat';
-
-        const data = await fetchWithBackoff(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${clubData.aiConfig.deepseekKey}`
-            },
-            body: JSON.stringify({
-                model,
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userPrompt }
-                ],
-                temperature: 0.7,
-                response_format: { type: 'json_object' }
-            })
-        });
-        const content = data?.choices?.[0]?.message?.content || '{}';
-        return JSON.parse(content);
-    }
-
-    // Fallback inteligente local respeitando a personalidade do personagem
-    function localHeuristicDecision(player, charInfo, toCall, minRaiseTotal) {
-        const allCards = [...player.holeCards, ...game.communityCards];
-        let strength = 0.35;
-
-        if (allCards.length >= 5) {
-            const ev = evaluateBestHand(allCards);
-            strength = Math.min(0.98, 0.25 + ev.category * 0.14);
-        } else if (player.holeCards.length === 2) {
-            const v1 = RANK_VALUE[player.holeCards[0][0]];
-            const v2 = RANK_VALUE[player.holeCards[1][0]];
-            const paired = v1 === v2;
-            const suited = player.holeCards[0][1] === player.holeCards[1][1];
-            strength = ((v1 + v2) / 28) * 0.65 + (paired ? 0.28 : 0) + (suited ? 0.07 : 0);
-        }
-
-        const aggFactor = charInfo.stats.agg / 100;
-        const bluffChance = (charInfo.stats.bluff / 100) * 0.28;
-        const isBluffing = Math.random() < bluffChance;
-        const effective = isBluffing ? Math.max(strength, 0.78) : strength;
-
-        const talks = {
-            fold: ['Essa eu passo.', 'Fica pra próxima.', 'Muito caro pro meu gosto.'],
-            check: ['Mesa.', 'Passo a vez.', 'Vamos ver a próxima.'],
-            call: ['Pago pra ver.', 'Tô dentro.', 'Acompanho essa.'],
-            raise: ['Vou aumentar a pressão!', 'Quero ver quem paga.', 'Vamos esquentar esse pote.']
-        };
-        const pickTalk = (a) => talks[a][Math.floor(Math.random() * talks[a].length)];
-
-        if (toCall === 0) {
-            if (effective > 0.65 && Math.random() < aggFactor + 0.2) {
-                return { action: 'raise', amount: minRaiseTotal, table_talk: pickTalk('raise') };
-            }
-            return { action: 'check', amount: 0, table_talk: pickTalk('check') };
-        } else {
-            const potOdds = toCall / (game.pot + toCall + 1);
-            if (effective > 0.75 && Math.random() < aggFactor) {
-                return { action: 'raise', amount: minRaiseTotal, table_talk: pickTalk('raise') };
-            }
-            if (effective > potOdds + 0.12 || (charInfo.id === 'lurdes' && toCall <= game.pot * 0.6)) {
-                return { action: 'call', amount: toCall, table_talk: pickTalk('call') };
-            }
-            return { action: 'fold', amount: 0, table_talk: pickTalk('fold') };
-        }
-    }
-
-    function assignEngineForSeat() {
-        const mode = clubData.aiConfig.engineMode || 'random';
-        const hasDeepSeek = Boolean(clubData.aiConfig.deepseekKey && clubData.aiConfig.deepseekKey.trim().length > 5);
-        if (mode === 'gemini') return 'gemini';
-        if (mode === 'deepseek') return hasDeepSeek ? 'deepseek' : 'gemini';
-        // Modo Aleatório / Misterioso
-        if (hasDeepSeek) return Math.random() < 0.5 ? 'deepseek' : 'gemini';
-        return 'gemini';
-    }
-
-    // ---------- 8. FLUXO PRINCIPAL DO JOGO (TEXAS HOLD'EM) ----------
-    function syncPlayersFromClub() {
-        const seated = ['human', ...clubData.seatedIds.slice(0, 5)];
-        const prevMap = new Map(game.players.map(p => [p.id, p]));
-
-        game.players = seated.map(id => {
-            const prof = clubData.profiles[id];
-            const prev = prevMap.get(id);
-            return {
-                id,
-                name: prof.name,
-                isHuman: id === 'human',
-                stack: prof.bankroll,
-                holeCards: [],
-                bet: 0,
-                totalBet: 0,
-                folded: false,
-                allIn: false,
-                acted: false,
-                engine: id === 'human' ? null : (prev?.engine || assignEngineForSeat()),
-                talk: '',
-                lastAction: ''
-            };
-        });
-    }
-
-    function startNewHand() {
-        // Mesa Viva: chance orgânica de entrada/saída entre mãos
-        if (clubData.livingTable && clubData.handCount > 0) {
-            runLivingTableEvent();
-        }
-
-        syncPlayersFromClub();
-
-        // Verifica se humano ou IAs estão zerados
-        if (clubData.profiles.human.bankroll < clubData.bigBlind) {
-            showToast('Seu saldo está baixo! Fazendo rebuy automático de $1.000.', 'warn');
-            rebuyPlayer('human', true);
-            syncPlayersFromClub();
-        }
-        game.players.forEach(p => {
-            if (!p.isHuman && p.stack < clubData.bigBlind) {
-                rebuyPlayer(p.id, true);
-                p.stack = clubData.profiles[p.id].bankroll;
-            }
-        });
-
-        if (game.players.length < 2) {
-            showToast('Adicione pelo menos 1 jogador de IA no Clube!', 'warn');
-            openModal('modal-club');
-            return;
-        }
-
-        clubData.handCount++;
-        saveClubData();
-
-        game.dealerIdx = (game.dealerIdx + 1) % game.players.length;
-        game.pot = 0;
-        game.currentBet = 0;
-        game.minRaise = clubData.bigBlind;
-        game.communityCards = [];
-        game.usedCards = new Set();
-        game.handHistory = [];
-        game.turnIdx = -1;
-
-        document.getElementById('table-banner').classList.add('hidden');
-        document.getElementById('hand-counter-label').textContent = `Mão #${clubData.handCount}`;
-
-        // Posta Blinds
-        const sbIdx = game.players.length === 2 ? game.dealerIdx : (game.dealerIdx + 1) % game.players.length;
-        const bbIdx = (sbIdx + 1) % game.players.length;
-
-        postBlind(sbIdx, clubData.smallBlind, 'SB');
-        postBlind(bbIdx, clubData.bigBlind, 'BB');
-        game.currentBet = clubData.bigBlind;
-
-        addLog(`--- Mão #${clubData.handCount} iniciada (Blinds $${clubData.smallBlind}/$${clubData.bigBlind}) ---`, 'gold');
-        playSound('chip');
-
-        // Monta fila de escaneamento cego das cartas das IAs
-        game.phase = 'deal_ai';
-        game.scanQueue = game.players
-            .filter(p => !p.isHuman)
-            .map(p => ({
-                type: 'ai_hole',
-                playerId: p.id,
-                count: 2,
-                blind: true,
-                label: `Cartas ocultas de ${p.name}`
-            }));
-
-        advanceScanQueue();
-    }
-
-    function postBlind(idx, amount, tag) {
-        const p = game.players[idx];
-        const actual = Math.min(p.stack, amount);
-        p.stack -= actual;
-        p.bet += actual;
-        p.totalBet += actual;
-        if (p.stack === 0) p.allIn = true;
-        game.pot += actual;
-        p.lastAction = `${tag} $${actual}`;
-        clubData.profiles[p.id].bankroll = p.stack;
-    }
-
-    function advanceScanQueue() {
-        if (game.scanQueue.length > 0) {
-            game.currentScanTask = game.scanQueue.shift();
-            updateGuideAndControls();
-            notifyRemoteScanner(game.currentScanTask);
-            renderTable();
-            return;
-        }
-
-        game.currentScanTask = null;
-        notifyRemoteScanner(null);
-
-        if (game.phase === 'deal_ai') {
-            game.phase = 'preflop';
-            addLog('Todas as IAs receberam suas cartas. Pegue suas 2 cartas físicas!', 'emerald');
-            startBettingRound(true);
-        } else if (game.phase === 'scan_flop') {
-            game.phase = 'flop';
-            startBettingRound(false);
-        } else if (game.phase === 'scan_turn') {
-            game.phase = 'turn';
-            startBettingRound(false);
-        } else if (game.phase === 'scan_river') {
-            game.phase = 'river';
-            startBettingRound(false);
-        } else if (game.phase === 'scan_human_showdown') {
-            resolveShowdown();
-        }
-    }
-
-    function startBettingRound(isPreflop) {
-        if (!isPreflop) {
-            game.players.forEach(p => { p.bet = 0; p.acted = false; p.lastAction = p.folded ? 'Fold' : ''; });
-            game.currentBet = 0;
-            game.minRaise = clubData.bigBlind;
-        } else {
-            game.players.forEach(p => { p.acted = false; });
-        }
-
-        const activeNotAllIn = game.players.filter(p => !p.folded && !p.allIn);
-        if (activeNotAllIn.length <= 1) {
-            // Pula direto para próxima street se todos já estão all-in
-            proceedToNextStreet();
-            return;
-        }
-
-        // Define primeiro a agir
-        let firstIdx;
-        if (isPreflop) {
-            const sbIdx = game.players.length === 2 ? game.dealerIdx : (game.dealerIdx + 1) % game.players.length;
-            const bbIdx = (sbIdx + 1) % game.players.length;
-            firstIdx = (bbIdx + 1) % game.players.length;
-        } else {
-            firstIdx = (game.dealerIdx + 1) % game.players.length;
-        }
-
-        game.turnIdx = findNextActivePlayer(firstIdx - 1);
-        renderTable();
-        updateGuideAndControls();
-        processCurrentTurn();
-    }
-
-    function findNextActivePlayer(fromIdx) {
-        const n = game.players.length;
-        for (let step = 1; step <= n; step++) {
-            const idx = (fromIdx + step + n) % n;
-            const p = game.players[idx];
-            if (!p.folded && !p.allIn) return idx;
-        }
-        return -1;
-    }
-
-    function isBettingRoundComplete() {
-        const remaining = game.players.filter(p => !p.folded);
-        if (remaining.length <= 1) return true;
-        return remaining.every(p => p.allIn || (p.acted && p.bet === game.currentBet));
-    }
-
-    async function processCurrentTurn() {
-        const remaining = game.players.filter(p => !p.folded);
-        if (remaining.length === 1) {
-            awardPotWithoutShowdown(remaining[0]);
-            return;
-        }
-
-        if (isBettingRoundComplete()) {
-            proceedToNextStreet();
-            return;
-        }
-
-        const current = game.players[game.turnIdx];
-        if (!current || current.folded || current.allIn) {
-            game.turnIdx = findNextActivePlayer(game.turnIdx);
-            if (game.turnIdx === -1) {
-                proceedToNextStreet();
-            } else {
-                processCurrentTurn();
-            }
-            return;
-        }
-
-        renderTable();
-        updateGuideAndControls();
-
-        if (!current.isHuman) {
-            game.aiThinking = true;
-            renderTable();
-            await new Promise(r => setTimeout(r, 650));
-            const decision = await getAIPokerDecision(current);
-            game.aiThinking = false;
-            applyPlayerAction(current, decision.action, decision.amount, decision.table_talk);
-        }
-    }
-
-    function humanAction(action) {
-        const human = game.players[game.turnIdx];
-        if (!human || !human.isHuman) return;
-        const sliderVal = Number(document.getElementById('raise-slider').value);
-        applyPlayerAction(human, action, sliderVal, '');
-    }
-
-    function applyPlayerAction(player, action, amount, talk) {
-        const toCall = Math.max(0, game.currentBet - player.bet);
-
-        if (talk) player.talk = talk;
-
-        if (action === 'fold') {
-            player.folded = true;
-            player.acted = true;
-            player.lastAction = 'Fold';
-            addLog(`${player.name} deu Fold.`);
-            game.handHistory.push(`${player.name}:Fold`);
-        } else if (action === 'check' || (action === 'call' && toCall === 0)) {
-            player.acted = true;
-            player.lastAction = 'Check';
-            addLog(`${player.name} deu Check.`);
-            game.handHistory.push(`${player.name}:Check`);
-        } else if (action === 'call') {
-            const paid = Math.min(player.stack, toCall);
-            player.stack -= paid;
-            player.bet += paid;
-            player.totalBet += paid;
-            game.pot += paid;
-            if (player.stack === 0) player.allIn = true;
-            player.acted = true;
-            player.lastAction = player.allIn ? `All-In $${player.bet}` : `Call $${paid}`;
-            clubData.profiles[player.id].bankroll = player.stack;
-            playSound('chip');
-            addLog(`${player.name} pagou $${paid}${player.allIn ? ' (ALL-IN!)' : ''}.`);
-            game.handHistory.push(`${player.name}:Call(${paid})`);
-        } else if (action === 'raise') {
-            const targetBet = Math.min(player.stack + player.bet, Math.max(amount, game.currentBet + game.minRaise));
-            const diff = targetBet - player.bet;
-            const raiseDelta = targetBet - game.currentBet;
-            if (raiseDelta > game.minRaise) game.minRaise = raiseDelta;
-            player.stack -= diff;
-            player.bet = targetBet;
-            player.totalBet += diff;
-            game.pot += diff;
-            game.currentBet = targetBet;
-            if (player.stack === 0) player.allIn = true;
-            // Outros jogadores precisam agir novamente
-            game.players.forEach(p => { if (p.id !== player.id && !p.folded && !p.allIn) p.acted = false; });
-            player.acted = true;
-            player.lastAction = player.allIn ? `All-In $${targetBet}` : `Raise $${targetBet}`;
-            clubData.profiles[player.id].bankroll = player.stack;
-            playSound('chip');
-            addLog(`${player.name} aumentou para $${targetBet}${player.allIn ? ' (ALL-IN!)' : ''}.`, 'emerald');
-            game.handHistory.push(`${player.name}:Raise(${targetBet})`);
-        }
-
-        saveClubData();
-        game.turnIdx = findNextActivePlayer(game.turnIdx);
-        processCurrentTurn();
-    }
-
-    function proceedToNextStreet() {
-        game.turnIdx = -1;
-        if (game.phase === 'preflop') {
-            game.phase = 'scan_flop';
-            game.scanQueue = [{ type: 'board', count: 3, blind: false, label: 'Flop (3 cartas da mesa)' }];
-            advanceScanQueue();
-        } else if (game.phase === 'flop') {
-            game.phase = 'scan_turn';
-            game.scanQueue = [{ type: 'board', count: 1, blind: false, label: 'Turn (4ª carta da mesa)' }];
-            advanceScanQueue();
-        } else if (game.phase === 'turn') {
-            game.phase = 'scan_river';
-            game.scanQueue = [{ type: 'board', count: 1, blind: false, label: 'River (5ª carta da mesa)' }];
-            advanceScanQueue();
-        } else if (game.phase === 'river') {
-            const human = game.players.find(p => p.isHuman);
-            if (human && !human.folded && human.holeCards.length < 2) {
-                game.phase = 'scan_human_showdown';
-                game.scanQueue = [{ type: 'human_showdown', playerId: 'human', count: 2, blind: false, label: 'Showdown: Suas 2 cartas' }];
-                advanceScanQueue();
-            } else {
-                resolveShowdown();
-            }
-        }
-    }
-
-    function awardPotWithoutShowdown(winner) {
-        game.phase = 'showdown';
-        winner.stack += game.pot;
-        clubData.profiles[winner.id].bankroll = winner.stack;
-        clubData.profiles[winner.id].wins++;
-        game.players.forEach(p => clubData.profiles[p.id].hands++);
-
-        if (game.pot > clubData.profiles[winner.id].biggestPot) {
-            clubData.profiles[winner.id].biggestPot = game.pot;
-        }
-        if (game.pot > clubData.records.biggestPot.value) {
-            clubData.records.biggestPot = { value: game.pot, winner: winner.name };
-        }
-        if (game.pot > clubData.records.biggestBluff.value) {
-            clubData.records.biggestBluff = { value: game.pot, winner: winner.name };
-        }
-
-        updateStreaksAndAchievements(winner, null);
-        saveClubData();
-        playSound('win');
-
-        const banner = document.getElementById('table-banner');
-        banner.textContent = `🏆 ${winner.name} levou o pote de $${game.pot} sem Showdown!`;
-        banner.classList.remove('hidden');
-        addLog(`🏆 ${winner.name} ganhou $${game.pot} (todos os outros deram Fold).`, 'gold');
-
-        renderTable();
-        updateGuideAndControls();
-    }
-
-    function resolveShowdown() {
-        game.phase = 'showdown';
-        const contenders = game.players.filter(p => !p.folded);
-        const evals = contenders.map(p => ({
-            player: p,
-            eval: evaluateBestHand([...p.holeCards, ...game.communityCards])
-        }));
-
-        evals.sort((a, b) => b.eval.score - a.eval.score);
-        const topScore = evals[0].eval.score;
-        const winners = evals.filter(e => e.eval.score === topScore);
-        const share = Math.floor(game.pot / winners.length);
-
-        game.players.forEach(p => clubData.profiles[p.id].hands++);
-
-        winners.forEach(w => {
-            w.player.stack += share;
-            clubData.profiles[w.player.id].bankroll = w.player.stack;
-            clubData.profiles[w.player.id].wins++;
-            if (share > clubData.profiles[w.player.id].biggestPot) {
-                clubData.profiles[w.player.id].biggestPot = share;
-            }
-            if (w.eval.category > clubData.records.bestHand.rank) {
-                clubData.records.bestHand = { rank: w.eval.category, name: w.eval.name, winner: w.player.name };
-            }
-            updateStreaksAndAchievements(w.player, w.eval);
-        });
-
-        if (game.pot > clubData.records.biggestPot.value) {
-            clubData.records.biggestPot = { value: game.pot, winner: winners.map(w => w.player.name).join(' & ') };
-        }
-
-        saveClubData();
-        playSound('win');
-
-        const winnerNames = winners.map(w => w.player.name).join(' & ');
-        const banner = document.getElementById('table-banner');
-        banner.textContent = `🏆 Showdown: ${winnerNames} venceu $${game.pot} com ${winners[0].eval.name}!`;
-        banner.classList.remove('hidden');
-        addLog(`🏆 SHOWDOWN: ${winnerNames} levou $${game.pot} (${winners[0].eval.name}).`, 'gold');
-
-        renderTable();
-        updateGuideAndControls();
-    }
-
-    function updateStreaksAndAchievements(winner, handEval) {
-        if (winner.isHuman) {
-            clubData.winStreak++;
-            if (clubData.winStreak > clubData.records.bestStreak.value) {
-                clubData.records.bestStreak = { value: clubData.winStreak, winner: 'Você' };
-            }
-            unlockAchievement('first_win');
-            if (clubData.winStreak >= 3) unlockAchievement('hot_streak');
-            if (game.pot >= 500) unlockAchievement('whale_pot');
-            if (handEval && handEval.category >= 6) unlockAchievement('monster_hand');
-            if (winner.allIn) unlockAchievement('allin_survivor');
-
-            // Checa se é líder do clube
-            const maxOther = Math.max(...DEFAULT_ROSTER.map(c => clubData.profiles[c.id].bankroll));
-            if (clubData.profiles.human.bankroll > maxOther) unlockAchievement('club_leader');
-        } else {
-            clubData.winStreak = 0;
-        }
-    }
-
-    function unlockAchievement(id) {
-        if (clubData.achievements.includes(id)) return;
-        clubData.achievements.push(id);
-        const def = ACHIEVEMENTS_DEF.find(a => a.id === id);
-        if (def) showToast(`🎖️ Conquista desbloqueada: ${def.name}!`, 'success');
-    }
-
-    // ---------- 9. MESA VIVA (ENTRADAS/SAÍDAS ALEATÓRIAS) ----------
-    function runLivingTableEvent() {
-        const roll = Math.random();
-        const available = DEFAULT_ROSTER.filter(c => !clubData.seatedIds.includes(c.id));
-
-        // 28% de chance de alguém puxar cadeira se houver vaga
-        if (roll < 0.28 && clubData.seatedIds.length < 5 && available.length > 0) {
-            const newcomer = available[Math.floor(Math.random() * available.length)];
-            clubData.seatedIds.push(newcomer.id);
-            const bal = clubData.profiles[newcomer.id].bankroll;
-            showToast(`🪑 ${newcomer.name} puxou uma cadeira com $${bal}!`, 'info');
-            addLog(`Mesa Viva: ${newcomer.name} entrou na mesa trazendo $${bal}.`, 'emerald');
-            saveClubData();
-        } else if (roll > 0.85 && clubData.seatedIds.length > 2) {
-            // 15% de chance de alguém levantar guardando o saldo
-            const leaveIdx = Math.floor(Math.random() * clubData.seatedIds.length);
-            const leaverId = clubData.seatedIds.splice(leaveIdx, 1)[0];
-            const prof = clubData.profiles[leaverId];
-            showToast(`👋 ${prof.name} levantou da mesa levando $${prof.bankroll}.`, 'info');
-            addLog(`Mesa Viva: ${prof.name} saiu da mesa com $${prof.bankroll} salvos.`);
-            saveClubData();
-        }
-    }
-
-    function triggerRandomArrival() {
-        if (game.phase !== 'idle' && game.phase !== 'showdown') {
-            showToast('Aguarde o fim da mão atual para chamar alguém.', 'warn');
-            return;
-        }
-        const available = DEFAULT_ROSTER.filter(c => !clubData.seatedIds.includes(c.id));
-        if (clubData.seatedIds.length >= 5) {
-            showToast('A mesa já está cheia (máximo 6 jogadores).', 'warn');
-            return;
-        }
-        if (available.length === 0) {
-            showToast('Todos os jogadores do clube já estão na mesa!', 'info');
-            return;
-        }
-        const pick = available[Math.floor(Math.random() * available.length)];
-        clubData.seatedIds.push(pick.id);
-        saveClubData();
-        syncPlayersFromClub();
-        renderTable();
-        showToast(`🪑 ${pick.name} sentou na mesa com $${clubData.profiles[pick.id].bankroll}!`, 'success');
-    }
-
-    // ---------- 10. CÂMERA PIXELADA ANTI-SPOILER & LEITURA ----------
-    let localStream = null;
-    let localAnimId = null;
-    let localCurtainOn = false;
-    let manualPickedCards = [];
-    let manualSelectedRank = 'A';
-
-    function openCameraForCurrentStep() {
-        const task = game.currentScanTask;
-        if (!task) return;
-
-        document.getElementById('cam-modal-title').textContent = task.label;
-        document.getElementById('cam-modal-sub').textContent = task.blind
-            ? 'Modo Cego: a imagem fica pixelada para você não ver as cartas da IA.'
-            : `Enquadre ${task.count} carta(s) física(s) e tire a foto.`;
-
-        document.getElementById('cam-mode-pill').textContent = task.blind ? '🙈 Modo Cego (Pixelado)' : '👁️ Câmera Normal';
-        document.getElementById('btn-local-curtain').classList.toggle('hidden', !task.blind);
-
-        localCurtainOn = false;
-        document.getElementById('local-curtain').classList.add('hidden');
-
-        // Área manual só existe para mesa / showdown (nunca para cartas ocultas da IA)
-        const manualArea = document.getElementById('manual-confirm-area');
-        if (!task.blind) {
-            manualPickedCards = [];
-            renderManualPicker(task.count);
-            manualArea.classList.remove('hidden');
-        } else {
-            manualArea.classList.add('hidden');
-        }
-
-        document.getElementById('modal-camera').classList.remove('hidden');
-        startLocalCamera(task.blind);
-    }
-
-    async function startLocalCamera(isBlind) {
-        stopLocalCamera();
-        const video = document.getElementById('local-video');
-        const canvas = document.getElementById('local-canvas');
-        const ctx = canvas.getContext('2d');
-
-        try {
-            localStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-                audio: false
-            });
-            video.srcObject = localStream;
-            await video.play();
-
-            const drawLoop = () => {
-                if (!localStream) return;
-                const w = canvas.clientWidth || 640;
-                const h = canvas.clientHeight || 480;
-                if (canvas.width !== w || canvas.height !== h) {
-                    canvas.width = w;
-                    canvas.height = h;
-                }
-
-                if (isBlind) {
-                    // Forte pixelização (blocos de ~32px) + escurecimento
-                    const smallW = Math.max(10, Math.floor(w / 32));
-                    const smallH = Math.max(8, Math.floor(h / 32));
-                    ctx.imageSmoothingEnabled = false;
-                    ctx.drawImage(video, 0, 0, smallW, smallH);
-                    ctx.drawImage(canvas, 0, 0, smallW, smallH, 0, 0, w, h);
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-                    ctx.fillRect(0, 0, w, h);
-                } else {
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.drawImage(video, 0, 0, w, h);
-                }
-                localAnimId = requestAnimationFrame(drawLoop);
-            };
-            drawLoop();
-        } catch (err) {
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(0, 0, canvas.width || 400, canvas.height || 300);
-            ctx.fillStyle = '#e5bc5b';
-            ctx.font = '14px Inter';
-            ctx.textAlign = 'center';
-            ctx.fillText('Câmera indisponível — use "Simular Leitura" ou Pareamento QR', (canvas.width || 400) / 2, (canvas.height || 300) / 2);
-        }
-    }
-
-    function stopLocalCamera() {
-        if (localAnimId) cancelAnimationFrame(localAnimId);
-        localAnimId = null;
-        if (localStream) {
-            localStream.getTracks().forEach(t => t.stop());
-            localStream = null;
-        }
-    }
-
-    function closeCameraModal() {
-        stopLocalCamera();
-        document.getElementById('modal-camera').classList.add('hidden');
-    }
-
-    function toggleLocalCurtain() {
-        localCurtainOn = !localCurtainOn;
-        document.getElementById('local-curtain').classList.toggle('hidden', !localCurtainOn);
-    }
-
-    async function captureLocalFrame() {
-        const video = document.getElementById('local-video');
-        if (!localStream || !video.videoWidth) {
-            showToast('Câmera não ativa. Use "Simular Leitura" para testar.', 'warn');
-            return;
-        }
-        // Captura frame LIMPO direto do elemento <video> oculto
-        const off = document.createElement('canvas');
-        off.width = Math.min(1024, video.videoWidth);
-        off.height = Math.round(off.width * (video.videoHeight / video.videoWidth));
-        off.getContext('2d').drawImage(video, 0, 0, off.width, off.height);
-        const base64 = off.toDataURL('image/jpeg', 0.82).split(',')[1];
-
-        await processCapturedImage(base64, false);
-    }
-
-    async function processCapturedImage(base64Jpeg, fromRemote) {
-        const task = game.currentScanTask;
-        if (!task) return;
-
-        document.getElementById('cam-loading').classList.remove('hidden');
-        try {
-            const cards = await readCardsWithGeminiVision(base64Jpeg, task.count);
-            document.getElementById('cam-loading').classList.add('hidden');
-
-            if (cards.length !== task.count) {
-                const msg = task.blind
-                    ? `Não consegui ler as ${task.count} cartas com clareza. Ajuste a luz e tente de novo.`
-                    : `Li ${cards.length} carta(s) de ${task.count}. Ajuste abaixo ou tire outra foto.`;
-                showToast(msg, 'warn');
-                if (fromRemote) sendRemoteFeedback(false, msg);
-                if (!task.blind && cards.length > 0) {
-                    manualPickedCards = cards.filter(c => !game.usedCards.has(c)).slice(0, task.count);
-                    renderManualPicker(task.count);
-                }
-                return;
-            }
-
-            // Validação de duplicata no baralho físico
-            const dup = cards.some(c => game.usedCards.has(c));
-            if (dup) {
-                const msg = task.blind
-                    ? 'Carta repetida detectada no baralho desta mão! Troque/reposicione e escaneie novamente.'
-                    : 'Uma das cartas lidas já está em uso nesta mão. Corrija abaixo ou escaneie novamente.';
-                showToast(msg, 'error');
-                if (fromRemote) sendRemoteFeedback(false, msg);
-                return;
-            }
-
-            if (task.blind) {
-                // Aceita direto sem mostrar ao humano
-                applyScannedCards(cards);
-                closeCameraModal();
-                playSound('beep');
-                const okMsg = `${task.count} cartas lidas! Pode virar para baixo.`;
-                showToast(`✅ ${task.label}: ${okMsg}`, 'success');
-                if (fromRemote) sendRemoteFeedback(true, okMsg);
-            } else {
-                // Para Mesa / Showdown: preenche confirmação rápida (ou aplica direto se veio do remoto)
-                if (fromRemote) {
-                    applyScannedCards(cards);
-                    playSound('beep');
-                    sendRemoteFeedback(true, `Mesa atualizada: ${cards.join(' ')}`);
-                    showToast(`✅ Cartas lidas via celular: ${cards.join(' ')}`, 'success');
-                } else {
-                    manualPickedCards = [...cards];
-                    renderManualPicker(task.count);
-                    playSound('beep');
-                    showToast('Cartas detectadas! Confira e clique em Confirmar.', 'success');
-                }
-            }
-        } catch (err) {
-            document.getElementById('cam-loading').classList.add('hidden');
-            const errMsg = 'Falha na leitura de visão. Verifique sua conexão ou use o seletor manual/teste.';
-            showToast(errMsg, 'error');
-            if (fromRemote) sendRemoteFeedback(false, errMsg);
-        }
-    }
-
-    function applyScannedCards(cards) {
-        const task = game.currentScanTask;
-        if (!task) return;
-        cards.forEach(c => game.usedCards.add(c));
-
-        if (task.type === 'ai_hole') {
-            const p = game.players.find(pl => pl.id === task.playerId);
-            if (p) p.holeCards = cards;
-            addLog(`🃏 ${p.name} recebeu 2 cartas ocultas.`);
-        } else if (task.type === 'board') {
-            game.communityCards.push(...cards);
-            addLog(`🃏 Mesa: ${cards.map(c => c[0] + SUIT_SYMBOL[c[1]]).join(' ')}`, 'emerald');
-        } else if (task.type === 'human_showdown') {
-            const h = game.players.find(pl => pl.isHuman);
-            if (h) h.holeCards = cards;
-            addLog(`🃏 Suas cartas reveladas: ${cards.map(c => c[0] + SUIT_SYMBOL[c[1]]).join(' ')}`, 'emerald');
-        }
-        playSound('card');
-        advanceScanQueue();
-    }
-
-    // Modo Teste / Simular Leitura (sorteia do baralho físico restante)
-    function simulateScanForCurrentStep() {
-        const task = game.currentScanTask;
-        if (!task) return;
-        const deck = [];
-        for (const r of RANKS) for (const s of SUITS) {
-            const code = r + s;
-            if (!game.usedCards.has(code)) deck.push(code);
-        }
-        const picked = [];
-        for (let i = 0; i < task.count; i++) {
-            const idx = Math.floor(Math.random() * deck.length);
-            picked.push(deck.splice(idx, 1)[0]);
-        }
-        applyScannedCards(picked);
-        closeCameraModal();
-        playSound('beep');
-        showToast(task.blind ? `🎲 Simulado: ${task.label} lidas em segredo!` : `🎲 Simulado: ${picked.join(' ')}`, 'info');
-    }
-
-    // Seletor Manual Rápido (para Mesa / Showdown)
-    function renderManualPicker(expectedCount) {
-        document.getElementById('manual-count-hint').textContent = `${manualPickedCards.length}/${expectedCount} selecionadas`;
-
-        const selBox = document.getElementById('manual-selected-cards');
-        selBox.innerHTML = manualPickedCards.map((c, i) => `
-            <button onclick="removeManualCard(${i})" class="relative group" title="Remover">
-                ${renderCardHTML(c, 'sm')}
-                <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-[10px] text-white flex items-center justify-center">✕</span>
-            </button>
-        `).join('') || '<span class="text-xs text-slate-500">Toque em um valor e naipe abaixo...</span>';
-
-        const ranksBox = document.getElementById('picker-ranks');
-        ranksBox.innerHTML = RANKS.map(r => `
-            <button onclick="selectManualRank('${r}')" class="py-1 rounded-lg text-xs font-bold border ${manualSelectedRank === r ? 'bg-gold-500 text-felt-950 border-gold-300' : 'bg-slate-800 text-slate-200 border-slate-700'}">
-                ${r === 'T' ? '10' : r}
-            </button>
-        `).join('');
-
-        const suitsBox = document.getElementById('picker-suits');
-        suitsBox.innerHTML = SUITS.map(s => `
-            <button onclick="addManualCard('${s}')" class="py-1.5 rounded-lg bg-white text-base font-bold ${SUIT_COLOR[s]} hover:brightness-90 active:scale-95 transition">
-                ${manualSelectedRank === 'T' ? '10' : manualSelectedRank}${SUIT_SYMBOL[s]}
-            </button>
-        `).join('');
-
-        document.getElementById('btn-confirm-manual').disabled = manualPickedCards.length !== expectedCount;
-    }
-
-    function selectManualRank(r) {
-        manualSelectedRank = r;
-        renderManualPicker(game.currentScanTask?.count || 3);
-    }
-
-    function addManualCard(suit) {
-        const task = game.currentScanTask;
-        if (!task) return;
-        const code = manualSelectedRank + suit;
-        if (game.usedCards.has(code) || manualPickedCards.includes(code)) {
-            showToast('Essa carta já saiu nesta mão!', 'warn');
-            return;
-        }
-        if (manualPickedCards.length >= task.count) manualPickedCards.shift();
-        manualPickedCards.push(code);
-        renderManualPicker(task.count);
-    }
-
-    function removeManualCard(idx) {
-        manualPickedCards.splice(idx, 1);
-        renderManualPicker(game.currentScanTask?.count || 3);
-    }
-
-    function confirmManualCards() {
-        const task = game.currentScanTask;
-        if (!task || manualPickedCards.length !== task.count) return;
-        applyScannedCards([...manualPickedCards]);
-        closeCameraModal();
-    }
-
-    // ---------- 11. PAREAMENTO PC <-> CELULAR VIA WEBRTC (PEERJS) ----------
-    let hostPeer = null;
-    let hostConn = null;
-    let hostRoomId = null;
-
-    let remotePeer = null;
-    let remoteConn = null;
-    let remoteStream = null;
-    let remoteAnimId = null;
-    let remoteBlindMode = true;
-    let remoteCurtainOn = false;
-
-    function initHostPeerIfNeeded() {
-        if (hostPeer) return;
-        hostRoomId = 'mc-' + Math.random().toString(36).substring(2, 8);
-        document.getElementById('host-room-code').textContent = hostRoomId;
-
-        const baseUrl = window.location.href.split('?')[0];
-        const scanUrl = `${baseUrl}?scanner=${hostRoomId}`;
-
-        const qrBox = document.getElementById('qrcode-box');
-        qrBox.innerHTML = '';
-        if (typeof QRCode !== 'undefined') {
-            new QRCode(qrBox, { text: scanUrl, width: 170, height: 170, colorDark: '#041610', colorLight: '#ffffff' });
-        }
-
-        if (typeof Peer === 'undefined') {
-            document.getElementById('host-peer-status').textContent = 'PeerJS indisponível offline.';
-            return;
-        }
-
-        hostPeer = new Peer(hostRoomId);
-        hostPeer.on('open', () => {
-            document.getElementById('host-peer-status').textContent = 'Sala pronta! Escaneie o QR Code no celular.';
-        });
-        hostPeer.on('connection', (conn) => {
-            hostConn = conn;
-            conn.on('open', () => {
-                document.getElementById('pair-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
-                document.getElementById('pair-label').textContent = 'Celular Pareado';
-                document.getElementById('host-peer-status').textContent = '✅ Celular conectado e pronto!';
-                showToast('📱 Celular Scanner conectado à mesa!', 'success');
-                notifyRemoteScanner(game.currentScanTask);
-            });
-            conn.on('data', (data) => {
-                if (data && data.type === 'frame' && data.image) {
-                    processCapturedImage(data.image, true);
-                }
-            });
-            conn.on('close', () => {
-                hostConn = null;
-                document.getElementById('pair-dot').className = 'w-2 h-2 rounded-full bg-slate-500';
-                document.getElementById('pair-label').textContent = 'Parear Celular';
-                showToast('Celular Scanner desconectado.', 'warn');
-            });
-        });
-    }
-
-    function notifyRemoteScanner(task) {
-        if (!hostConn || !hostConn.open) return;
-        hostConn.send({ type: 'task', task });
-    }
-
-    function sendRemoteFeedback(ok, message) {
-        if (!hostConn || !hostConn.open) return;
-        hostConn.send({ type: 'feedback', ok, message });
-    }
-
-    function copyRoomLink() {
-        const baseUrl = window.location.href.split('?')[0];
-        const scanUrl = `${baseUrl}?scanner=${hostRoomId}`;
-        const tmp = document.createElement('textarea');
-        tmp.value = scanUrl;
-        document.body.appendChild(tmp);
-        tmp.select();
-        document.execCommand('copy');
-        tmp.remove();
-        showToast('Link de pareamento copiado!', 'success');
-    }
-
-    function joinAsScannerManual() {
-        const code = document.getElementById('input-join-code').value.trim();
-        if (!code) return;
-        closeModal('modal-pair');
-        enterRemoteScannerMode(code);
-    }
-
-    function enterRemoteScannerMode(roomId) {
-        document.getElementById('main-header').classList.add('hidden');
-        document.getElementById('table-main-view').classList.add('hidden');
-        document.getElementById('scanner-remote-view').classList.remove('hidden');
-
-        initRemoteCamera();
-
-        remotePeer = new Peer();
-        remotePeer.on('open', () => {
-            remoteConn = remotePeer.connect(roomId);
-            remoteConn.on('open', () => {
-                document.getElementById('remote-conn-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-                document.getElementById('remote-conn-text').textContent = `Conectado à sala ${roomId}`;
-                playSound('beep');
-            });
-            remoteConn.on('data', (data) => {
-                if (data.type === 'task') {
-                    if (!data.task) {
-                        document.getElementById('remote-instruction-title').textContent = 'Aguardando próxima jogada...';
-                        document.getElementById('remote-instruction-sub').textContent = 'Acompanhe as apostas na tela do PC.';
-                        document.getElementById('btn-remote-capture').disabled = true;
-                    } else {
-                        remoteBlindMode = Boolean(data.task.blind);
-                        document.getElementById('remote-instruction-title').textContent = data.task.label;
-                        document.getElementById('remote-instruction-sub').textContent = remoteBlindMode
-                            ? 'Modo Cego ativo: posicione as 2 cartas e aperte o botão.'
-                            : `Enquadre ${data.task.count} carta(s) da mesa.`;
-                        document.getElementById('remote-mode-badge').textContent = remoteBlindMode ? '🙈 Modo Cego (Pixelado)' : '👁️ Câmera Normal';
-                        document.getElementById('btn-remote-capture').disabled = false;
-                        playSound('card');
-                    }
-                } else if (data.type === 'feedback') {
-                    showToast(data.message, data.ok ? 'success' : 'warn');
-                    if (data.ok) {
-                        playSound('beep');
-                        if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
-                    }
-                }
-            });
-        });
-    }
-
-    async function initRemoteCamera() {
-        if (remoteStream) remoteStream.getTracks().forEach(t => t.stop());
-        const video = document.getElementById('remote-video');
-        const canvas = document.getElementById('remote-canvas');
-        const ctx = canvas.getContext('2d');
-
-        try {
-            remoteStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-                audio: false
-            });
-            video.srcObject = remoteStream;
-            await video.play();
-
-            const loop = () => {
-                if (!remoteStream) return;
-                const w = canvas.clientWidth || 400;
-                const h = canvas.clientHeight || 300;
-                if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-
-                if (remoteBlindMode) {
-                    const sw = Math.max(8, Math.floor(w / 34));
-                    const sh = Math.max(8, Math.floor(h / 34));
-                    ctx.imageSmoothingEnabled = false;
-                    ctx.drawImage(video, 0, 0, sw, sh);
-                    ctx.drawImage(canvas, 0, 0, sw, sh, 0, 0, w, h);
-                    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-                    ctx.fillRect(0, 0, w, h);
-                } else {
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.drawImage(video, 0, 0, w, h);
-                }
-                remoteAnimId = requestAnimationFrame(loop);
-            };
-            loop();
-        } catch (e) {
-            showToast('Permita o acesso à câmera para usar o Scanner.', 'error');
-        }
-    }
-
-    function toggleRemoteCurtain() {
-        remoteCurtainOn = !remoteCurtainOn;
-        document.getElementById('remote-curtain').classList.toggle('hidden', !remoteCurtainOn);
-    }
-
-    function captureAndSendRemote() {
-        const video = document.getElementById('remote-video');
-        if (!remoteConn || !remoteConn.open || !video.videoWidth) {
-            showToast('Aguarde a conexão com o PC e a câmera.', 'warn');
-            return;
-        }
-        const off = document.createElement('canvas');
-        off.width = Math.min(960, video.videoWidth);
-        off.height = Math.round(off.width * (video.videoHeight / video.videoWidth));
-        off.getContext('2d').drawImage(video, 0, 0, off.width, off.height);
-        const base64 = off.toDataURL('image/jpeg', 0.8).split(',')[1];
-        remoteConn.send({ type: 'frame', image: base64 });
-        showToast('📤 Foto enviada para a mesa...', 'info');
-    }
-
-    function exitScannerMode() {
-        if (remoteStream) remoteStream.getTracks().forEach(t => t.stop());
-        if (remotePeer) remotePeer.destroy();
-        window.location.href = window.location.href.split('?')[0];
-    }
-
-    // ---------- 12. RENDERIZAÇÃO DA MESA E MODAIS ----------
-    function renderTable() {
-        document.getElementById('pot-display').textContent = `$${game.pot}`;
-        document.getElementById('blinds-display').textContent = `${clubData.smallBlind} / ${clubData.bigBlind}`;
-
-        // Cartas Comunitárias
-        const commBox = document.getElementById('community-cards');
-        let commHtml = '';
-        for (let i = 0; i < 5; i++) {
-            if (game.communityCards[i]) {
-                commHtml += renderCardHTML(game.communityCards[i], 'md');
-            } else {
-                commHtml += `<div class="w-11 sm:w-14 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-emerald-400/20 bg-black/20"></div>`;
-            }
-        }
-        commBox.innerHTML = commHtml;
-
-        // Assentos das IAs
-        const aiBox = document.getElementById('ai-seats-container');
-        const aiPlayers = game.players.filter(p => !p.isHuman);
-        aiBox.innerHTML = aiPlayers.map(p => {
-            const pIdx = game.players.indexOf(p);
-            const charInfo = DEFAULT_ROSTER.find(c => c.id === p.id) || DEFAULT_ROSTER[0];
-            const isTurn = pIdx === game.turnIdx && game.phase !== 'idle' && game.phase !== 'showdown';
-            const isDealer = pIdx === game.dealerIdx;
-            const revealCards = game.phase === 'showdown' && !p.folded;
-            const engineBadge = clubData.aiConfig.showEngines
-                ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-black/60 text-slate-300 uppercase">${p.engine}</span>` : '';
-
-            return `
-                <div class="relative w-full max-w-[175px] bg-felt-950/90 border-2 ${isTurn ? 'active-turn-ring' : 'border-emerald-800/70'} ${p.folded ? 'opacity-45 grayscale' : ''} rounded-2xl p-2 flex flex-col items-center gap-1.5 shadow-lg transition">
-                    ${p.talk ? `<div class="absolute -top-7 left-1/2 -translate-x-1/2 bg-white text-slate-900 text-[10px] font-bold px-2.5 py-1 rounded-xl shadow-md whitespace-nowrap max-w-[180px] truncate z-20 animate-pop">"${p.talk}"</div>` : ''}
-                    ${isDealer ? `<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-gold-400 text-felt-950 font-extrabold text-[11px] flex items-center justify-center shadow border border-white">D</span>` : ''}
-
-                    <div class="flex items-center gap-1.5 w-full">
-                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-base shrink-0 border border-white/20" style="background:${charInfo.color}33">${charInfo.emoji}</div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-bold text-white truncate">${p.name}</p>
-                            <div class="flex items-center justify-between gap-1">
-                                <span class="text-[11px] font-mono font-bold text-gold-300">$${p.stack}</span>
-                                ${engineBadge}
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Cartas da IA -->
-                    <div class="flex items-center justify-center gap-1 min-h-[46px]">
-                        ${p.holeCards.length === 2
-                            ? (revealCards ? renderCardHTML(p.holeCards[0], 'sm') + renderCardHTML(p.holeCards[1], 'sm') : renderCardHTML('BACK', 'sm') + renderCardHTML('BACK', 'sm'))
-                            : `<span class="text-[10px] text-slate-500">${game.phase === 'deal_ai' ? 'Aguardando cartas...' : 'Sem cartas'}</span>`}
-                    </div>
-
-                    <!-- Ação / Aposta -->
-                    <div class="w-full text-center text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-black/45 text-emerald-300 truncate">
-                        ${isTurn && game.aiThinking ? '🤔 Pensando...' : (p.lastAction || charInfo.style)}
-                    </div>
-                </div>
-            `;
-        }).join('');
-
-        // Assento do Humano
-        const human = game.players.find(p => p.isHuman);
-        if (human) {
-            const hIdx = game.players.indexOf(human);
-            const isTurn = hIdx === game.turnIdx && game.phase !== 'idle' && game.phase !== 'showdown';
-            const isDealer = hIdx === game.dealerIdx;
-            document.getElementById('human-seat-container').innerHTML = `
-                <div class="relative bg-felt-950/95 border-2 ${isTurn ? 'active-turn-ring' : 'border-gold-500/50'} ${human.folded ? 'opacity-50' : ''} rounded-2xl px-4 py-2.5 flex items-center gap-3.5 shadow-xl max-w-md w-full justify-between">
-                    ${isDealer ? `<span class="absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-gold-400 text-felt-950 font-extrabold text-xs flex items-center justify-center shadow border border-white">D</span>` : ''}
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-gold-400 to-gold-600 text-felt-950 font-extrabold flex items-center justify-center text-lg">😎</div>
-                        <div>
-                            <p class="text-sm font-bold text-white">Você ${isTurn ? '<span class="text-gold-300 text-xs">(Sua vez!)</span>' : ''}</p>
-                            <p class="text-xs font-mono font-extrabold text-gold-300">$${human.stack} <span class="text-emerald-400 font-sans font-normal">${human.bet > 0 ? `• Na mesa: $${human.bet}` : ''}</span></p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        ${human.holeCards.length === 2
-                            ? renderCardHTML(human.holeCards[0], 'sm') + renderCardHTML(human.holeCards[1], 'sm')
-                            : `<span class="text-[11px] text-emerald-200/70 bg-black/40 px-2.5 py-1.5 rounded-xl border border-white/10">🃏 Baralho Físico</span>`}
-                    </div>
-                </div>
-            `;
-        }
-    }
-
-    function updateGuideAndControls() {
-        const phaseEl = document.getElementById('guide-phase');
-        const textEl = document.getElementById('guide-text');
-        const btnStart = document.getElementById('btn-start-hand');
-        const btnQuickScan = document.getElementById('btn-quick-scan');
-        const waitBox = document.getElementById('action-waiting');
-        const waitText = document.getElementById('action-waiting-text');
-        const ctrlBox = document.getElementById('action-controls');
-
-        const isIdleOrEnd = game.phase === 'idle' || game.phase === 'showdown';
-        btnStart.classList.toggle('hidden', !isIdleOrEnd);
-
-        if (game.currentScanTask) {
-            phaseEl.textContent = 'Leitura de Cartas Físicas';
-            textEl.textContent = `Escaneie: ${game.currentScanTask.label}`;
-            btnQuickScan.classList.remove('hidden');
-            waitBox.classList.remove('hidden');
-            ctrlBox.classList.add('hidden');
-            waitText.textContent = hostConn?.open
-                ? `📱 Celular pareado pronto! Tire a foto de "${game.currentScanTask.label}" no celular ou use o botão ao lado.`
-                : `Clique em "Abrir Câmera" para ler: ${game.currentScanTask.label}.`;
-            return;
-        }
-
-        btnQuickScan.classList.add('hidden');
-
-        if (isIdleOrEnd) {
-            phaseEl.textContent = game.phase === 'showdown' ? 'Fim da Mão' : 'Mesa Pronta';
-            textEl.textContent = 'Embaralhe o baralho físico e clique em "Nova Mão" para começar.';
-            waitBox.classList.remove('hidden');
-            ctrlBox.classList.add('hidden');
-            waitText.textContent = 'Todos os saldos estão salvos automaticamente.';
-            return;
-        }
-
-        const current = game.players[game.turnIdx];
-        phaseEl.textContent = `Rodada: ${game.phase.toUpperCase()}`;
-
-        if (current && current.isHuman) {
-            textEl.textContent = 'Sua vez de agir! Escolha sua jogada abaixo.';
-            waitBox.classList.add('hidden');
-            ctrlBox.classList.remove('hidden');
-
-            const toCall = Math.max(0, game.currentBet - current.bet);
-            document.getElementById('btn-call-check').textContent = toCall === 0 ? 'Check' : `Call $${Math.min(toCall, current.stack)}`;
-
-            const minR = Math.min(current.stack + current.bet, Math.max(game.currentBet + game.minRaise, clubData.bigBlind * 2));
-            const maxR = current.stack + current.bet;
-            const slider = document.getElementById('raise-slider');
-            slider.min = minR;
-            slider.max = Math.max(minR, maxR);
-            slider.value = minR;
-            updateRaiseLabel(minR);
-            document.getElementById('raise-box').classList.toggle('hidden', current.stack <= toCall);
-            document.getElementById('btn-raise-submit').disabled = current.stack <= toCall;
-        } else {
-            textEl.textContent = current ? `Vez de ${current.name}...` : 'Avançando rodada...';
-            waitBox.classList.remove('hidden');
-            ctrlBox.classList.add('hidden');
-            waitText.textContent = current ? `Aguardando decisão de ${current.name}...` : 'Processando mesa...';
-        }
-    }
-
-    function updateRaiseLabel(val) {
-        const num = Number(val);
-        document.getElementById('raise-value-badge').textContent = `$${num}`;
-        document.getElementById('btn-raise-submit').textContent = game.currentBet === 0 ? `Bet $${num}` : `Raise $${num}`;
-    }
-
-    function setRaisePreset(type) {
-        const human = game.players.find(p => p.isHuman);
-        if (!human) return;
-        const slider = document.getElementById('raise-slider');
-        const minR = Number(slider.min);
-        const maxR = Number(slider.max);
-        let target = minR;
-        if (type === 'half') target = Math.round((game.currentBet + game.pot * 0.5) / 10) * 10;
-        if (type === 'pot') target = Math.round((game.currentBet + game.pot) / 10) * 10;
-        if (type === 'allin') target = maxR;
-        target = Math.max(minR, Math.min(maxR, target));
-        slider.value = target;
-        updateRaiseLabel(target);
-    }
-
-    // ---------- 13. MODAIS: CLUBE, RECORDES & CONFIGURAÇÕES ----------
-    function renderClubModal() {
-        document.getElementById('toggle-living-table').checked = clubData.livingTable;
-        document.getElementById('select-blinds').value = `${clubData.smallBlind},${clubData.bigBlind}`;
-        document.getElementById('club-human-stack').textContent = `$${clubData.profiles.human.bankroll}`;
-
-        const grid = document.getElementById('club-roster-grid');
-        grid.innerHTML = DEFAULT_ROSTER.map(c => {
-            const prof = clubData.profiles[c.id];
-            const seated = clubData.seatedIds.includes(c.id);
-            return `
-                <div class="bg-black/40 border ${seated ? 'border-gold-500/60' : 'border-white/10'} rounded-2xl p-3 flex flex-col gap-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <div class="w-9 h-9 rounded-full flex items-center justify-center text-lg shrink-0" style="background:${c.color}33">${c.emoji}</div>
-                            <div class="min-w-0">
-                                <p class="text-xs font-bold text-white truncate">${c.name}</p>
-                                <p class="text-[10px] text-emerald-300/80">${c.style}</p>
-                            </div>
-                        </div>
-                        <button onclick="toggleSeat('${c.id}')" class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition ${seated ? 'bg-rose-900/70 text-rose-200 hover:bg-rose-800' : 'bg-emerald-800 text-white hover:bg-emerald-700'}">
-                            ${seated ? 'Levantar' : 'Sentar'}
-                        </button>
-                    </div>
-                    <!-- Barras de Atributos -->
-                    <div class="grid grid-cols-3 gap-1.5 text-[10px] text-slate-400">
-                        <div>Agress. <div class="h-1 bg-slate-800 rounded mt-0.5"><div class="h-1 bg-rose-500 rounded" style="width:${c.stats.agg}%"></div></div></div>
-                        <div>Blefe <div class="h-1 bg-slate-800 rounded mt-0.5"><div class="h-1 bg-amber-400 rounded" style="width:${c.stats.bluff}%"></div></div></div>
-                        <div>Risco <div class="h-1 bg-slate-800 rounded mt-0.5"><div class="h-1 bg-emerald-400 rounded" style="width:${c.stats.risk}%"></div></div></div>
-                    </div>
-                    <div class="flex items-center justify-between text-[11px] pt-1 border-t border-white/5">
-                        <span class="font-mono font-bold text-gold-300">Saldo: $${prof.bankroll}</span>
-                        <button onclick="rebuyPlayer('${c.id}')" class="text-emerald-300 hover:underline">+ Rebuy $1k</button>
-                    </div>
-                </div>
-            `;
-        }).join('');
-    }
-
-    function toggleSeat(id) {
-        if (game.phase !== 'idle' && game.phase !== 'showdown') {
-            showToast('Termine a mão atual antes de mudar os assentos.', 'warn');
-            return;
-        }
-        const idx = clubData.seatedIds.indexOf(id);
-        if (idx >= 0) {
-            clubData.seatedIds.splice(idx, 1);
-        } else {
-            if (clubData.seatedIds.length >= 5) {
-                showToast('Máximo de 5 IAs na mesa (6 jogadores no total).', 'warn');
-                return;
-            }
-            clubData.seatedIds.push(id);
-        }
-        saveClubData();
-        syncPlayersFromClub();
-        renderClubModal();
-        renderTable();
-    }
-
-    function rebuyPlayer(id, silent = false) {
-        clubData.profiles[id].bankroll += 1000;
-        clubData.profiles[id].rebuys++;
-        saveClubData();
-        const active = game.players.find(p => p.id === id);
-        if (active && (game.phase === 'idle' || game.phase === 'showdown')) {
-            active.stack = clubData.profiles[id].bankroll;
-        }
-        if (!silent) {
-            showToast(`💰 Rebuy de $1.000 para ${clubData.profiles[id].name}!`, 'success');
-            renderClubModal();
-            renderTable();
-        }
-    }
-
-    function saveClubSettings() {
-        clubData.livingTable = document.getElementById('toggle-living-table').checked;
-        const [sb, bb] = document.getElementById('select-blinds').value.split(',').map(Number);
-        clubData.smallBlind = sb;
-        clubData.bigBlind = bb;
-        saveClubData();
-        renderTable();
-    }
-
-    function renderRecordsModal() {
-        const r = clubData.records;
-        document.getElementById('records-hall-grid').innerHTML = [
-            { title: 'Maior Pote', val: `$${r.biggestPot.value}`, sub: r.biggestPot.winner },
-            { title: 'Melhor Mão', val: r.bestHand.name, sub: r.bestHand.winner },
-            { title: 'Maior Sequência', val: `${r.bestStreak.value} vit.`, sub: r.bestStreak.winner },
-            { title: 'Maior Blefe', val: `$${r.biggestBluff.value}`, sub: r.biggestBluff.winner }
-        ].map(item => `
-            <div class="bg-black/40 border border-gold-500/25 rounded-2xl p-3 text-center">
-                <p class="text-[10px] uppercase text-slate-400 font-semibold">${item.title}</p>
-                <p class="text-sm font-extrabold text-gold-300 mt-1 truncate">${item.val}</p>
-                <p class="text-[10px] text-emerald-300/80 truncate">${item.sub}</p>
-            </div>
-        `).join('');
-
-        const ranked = Object.values(clubData.profiles).sort((a, b) => b.bankroll - a.bankroll);
-        document.getElementById('ranking-tbody').innerHTML = ranked.map((p, i) => `
-            <tr class="${p.id === 'human' ? 'bg-gold-500/10 font-bold' : ''}">
-                <td class="p-2.5 text-gold-400">#${i + 1}</td>
-                <td class="p-2.5 text-white">${p.name}</td>
-                <td class="p-2.5 text-right font-mono text-gold-300">$${p.bankroll}</td>
-                <td class="p-2.5 text-right text-emerald-300">${p.wins}</td>
-                <td class="p-2.5 text-right font-mono hidden sm:table-cell">$${p.biggestPot}</td>
-                <td class="p-2.5 text-right text-slate-400 hidden sm:table-cell">${p.rebuys}</td>
-            </tr>
-        `).join('');
-
-        document.getElementById('achievements-grid').innerHTML = ACHIEVEMENTS_DEF.map(a => {
-            const unlocked = clubData.achievements.includes(a.id);
-            return `
-                <div class="p-2.5 rounded-xl border ${unlocked ? 'bg-emerald-950/60 border-gold-500/50' : 'bg-black/30 border-white/5 opacity-45'} flex items-center gap-2">
-                    <span class="text-xl">${a.icon}</span>
-                    <div class="min-w-0">
-                        <p class="text-xs font-bold text-white truncate">${a.name}</p>
-                        <p class="text-[10px] text-slate-400 leading-tight">${a.desc}</p>
-                    </div>
-                </div>
-            `;
-        }).join('');
-    }
-
-    function loadSettingsIntoForm() {
-        const c = clubData.aiConfig;
-        document.getElementById('cfg-gemini-key').value = c.geminiKey || '';
-        document.getElementById('cfg-gemini-model').value = c.geminiModel || 'gemini-3-flash-preview';
-        document.getElementById('cfg-deepseek-url').value = c.deepseekUrl || 'https://api.deepseek.com/v1/chat/completions';
-        document.getElementById('cfg-deepseek-key').value = c.deepseekKey || '';
-        document.getElementById('cfg-deepseek-model').value = c.deepseekModel || 'deepseek-chat';
-        document.getElementById('cfg-engine-mode').value = c.engineMode || 'random';
-        document.getElementById('cfg-show-engines').checked = Boolean(c.showEngines);
-    }
-
-    function saveAISettings() {
-        clubData.aiConfig = {
-            geminiKey: document.getElementById('cfg-gemini-key').value.trim(),
-            geminiModel: document.getElementById('cfg-gemini-model').value.trim() || 'gemini-3-flash-preview',
-            deepseekUrl: document.getElementById('cfg-deepseek-url').value.trim() || 'https://api.deepseek.com/v1/chat/completions',
-            deepseekKey: document.getElementById('cfg-deepseek-key').value.trim(),
-            deepseekModel: document.getElementById('cfg-deepseek-model').value.trim() || 'deepseek-chat',
-            engineMode: document.getElementById('cfg-engine-mode').value,
-            showEngines: document.getElementById('cfg-show-engines').checked
-        };
-        // Re-sorteia motores na mesa
-        game.players.forEach(p => { if (!p.isHuman) p.engine = assignEngineForSeat(); });
-        saveClubData();
-        renderTable();
-        closeModal('modal-settings');
-        showToast('✅ Configurações de IA salvas!', 'success');
-    }
-
-    function exportClubBackup() {
-        const blob = new Blob([JSON.stringify(clubData, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `mesa-cega-backup-${new Date().toISOString().slice(0,10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-    }
-
-    function importClubBackup(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            try {
-                const parsed = JSON.parse(e.target.result);
-                if (!parsed.profiles) throw new Error('Formato inválido');
-                clubData = { ...createDefaultClubData(), ...parsed };
-                saveClubData();
-                syncPlayersFromClub();
-                renderTable();
-                renderRecordsModal();
-                showToast('✅ Backup importado com sucesso!', 'success');
-            } catch (err) {
-                showToast('Arquivo de backup inválido.', 'error');
-            }
-        };
-        reader.readAsText(file);
-    }
-
-    // ---------- 14. INICIALIZAÇÃO ----------
-    window.onload = function () {
-        const params = new URLSearchParams(window.location.search);
-        const scannerRoom = params.get('scanner');
-        if (scannerRoom) {
-            enterRemoteScannerMode(scannerRoom);
-            return;
-        }
-        syncPlayersFromClub();
-        renderTable();
-        updateGuideAndControls();
-    };
-    </script>
+    <!-- Bibliotecas locais (funcionam offline após instalar) -->
+    <script src="./vendor/peerjs.min.js"></script>
+    <script src="./vendor/qrcode.min.js"></script>
+    <script src="./reader.js"></script>
+    <script src="./fx.js"></script>
+    <script src="./app.js"></script>
 </body>
 </html>
