@@ -62,10 +62,14 @@
     ];
 
     // ---------- 2. ESTADO PERSISTENTE DO CLUBE + POOL DE PROVEDORES DE IA ----------
-    const HEALTH_KEY = 'mesa_cega_pool_health_v1';
+    const HEALTH_KEY = 'mesa_cega_pool_health_v2';
 
-    // Provedores gratuitos recomendados (limites conferidos em dez/2026) + DeepSeek atual.
-    // Todos aceitam chamadas direto do navegador (CORS habilitado).
+    // Endpoint e modelo padrão da DeepSeek via SandBase (OpenAI compatível).
+    const SANDBASE_CHAT_URL = 'https://api.sandbase.ai/v1/chat/completions';
+    const SANDBASE_DEEPSEEK_MODEL = 'deepseek/deepseek-v4.1-flash-1214-free';
+    const LEGACY_DEEPSEEK_HOST = /^https?:\/\/(www\.)?api\.deepseek\.com(\/|$)/i;
+
+    // Provedores recomendados: gratuitos com chave própria, DeepSeek via SandBase e IA local sem API.
     const PROVIDER_PRESETS = [
         {
             id: 'gemini', label: 'Google Gemini Flash', kind: 'gemini', tone: 'emerald',
@@ -94,13 +98,19 @@
             modelHint: 'Ex.: openrouter/free (roteador) · z-ai/glm-5.3:free · nvidia/nemotron-3-5-lightning:free'
         },
         {
-            id: 'deepseek', label: 'DeepSeek', kind: 'openai', tone: 'indigo',
-            badge: 'Sua chave', model: 'deepseek-chat',
-            baseUrl: 'https://api.deepseek.com/v1/chat/completions',
-            desc: 'Mantém sua chave e modelo DeepSeek atuais no mesmo ciclo; se a cota diária acabar, os provedores gratuitos assumem.',
-            keyUrl: 'https://platform.deepseek.com/api_keys', keyCta: 'Painel DeepSeek',
+            id: 'deepseek', label: 'DeepSeek via SandBase', kind: 'openai', tone: 'indigo',
+            badge: 'Sua chave · SandBase', model: SANDBASE_DEEPSEEK_MODEL,
+            baseUrl: SANDBASE_CHAT_URL,
+            desc: 'API da DeepSeek servida pela SandBase, compatível com OpenAI. Use sua chave SandBase; se a cota ou os créditos acabarem, os outros provedores e a IA local assumem. A SandBase pode bloquear chamadas diretas do navegador por CORS — nesse caso use um proxy/endpoint compatível na Base URL ou a IA Local.',
+            keyUrl: 'https://www.sandbase.ai/console/keys', keyCta: 'Pegar chave SandBase',
             keyPlaceholder: 'sk-...',
-            modelHint: 'Ex.: deepseek-chat · deepseek-reasoner (ou o modelo que você já usa)'
+            modelHint: 'Ex.: deepseek/deepseek-v4.1-flash-1214-free (grátis) · deepseek/deepseek-v4.1-flash · deepseek/deepseek-v4.1-flash-1214 · deepseek/deepseek-v4-flash'
+        },
+        {
+            id: 'local', label: 'IA Local Offline', kind: 'local', tone: 'gold',
+            badge: 'Sem API · offline', model: 'mesa-cega-local-v2', baseUrl: '',
+            desc: 'Motor próprio executado no navegador: avalia a mão, simula a equity contra os adversários, calcula pot odds e joga conforme o estilo de cada personagem.',
+            keyUrl: '', keyCta: '', keyPlaceholder: '', modelHint: ''
         }
     ];
 
@@ -128,6 +138,40 @@
         }));
     }
 
+    function normalizeChatCompletionsUrl(raw) {
+        const value = String(raw || '').trim();
+        if (!value) return '';
+        try {
+            const u = new URL(value);
+            let path = u.pathname.replace(/\/+$/, '');
+            if (!path) path = '/v1/chat/completions';
+            else if (/\/v1$/i.test(path)) path += '/chat/completions';
+            u.pathname = path;
+            return u.toString();
+        } catch (e) {
+            return value;
+        }
+    }
+
+    // Atualiza instalações antigas que apontavam para a API oficial da DeepSeek.
+    function migrateDeepSeekProvider(p) {
+        if (!p || p.id !== 'deepseek') return p;
+        const rawUrl = String(p.baseUrl || '').trim();
+        const model = String(p.model || '').trim();
+        if (!rawUrl || LEGACY_DEEPSEEK_HOST.test(rawUrl)) {
+            p.baseUrl = SANDBASE_CHAT_URL;
+            p.model = (!model || /^deepseek-(chat|reasoner)$/i.test(model))
+                ? SANDBASE_DEEPSEEK_MODEL
+                : (model.includes('/') ? model : 'deepseek/' + model);
+        } else if (/^https?:\/\/(api\.)?sandbase\.ai(\/|$)/i.test(rawUrl)) {
+            p.baseUrl = normalizeChatCompletionsUrl(rawUrl) || SANDBASE_CHAT_URL;
+            p.model = !model ? SANDBASE_DEEPSEEK_MODEL : (model.includes('/') ? model : 'deepseek/' + model);
+        } else {
+            p.baseUrl = normalizeChatCompletionsUrl(rawUrl) || rawUrl;
+        }
+        return p;
+    }
+
     function normalizeProviders(cfg) {
         const c = cfg || {};
         let list;
@@ -139,7 +183,11 @@
         // Garante que todos os provedores embutidos existam na lista
         PROVIDER_PRESETS.forEach(preset => {
             if (!list.some(p => p.id === preset.id)) {
-                list.push({ id: preset.id, label: preset.label, kind: preset.kind, baseUrl: preset.baseUrl || '', model: preset.model, apiKey: '', enabled: true });
+                list.push({
+                    id: preset.id, label: preset.label, kind: preset.kind,
+                    baseUrl: preset.baseUrl || '', model: preset.model,
+                    apiKey: '', enabled: true, builtin: true, custom: false
+                });
             }
         });
         // Migra chaves antigas (versões anteriores guardavam só geminiKey / deepseekKey)
@@ -162,18 +210,21 @@
             let id = String(p.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
             if (!id) id = 'custom-' + Math.random().toString(36).slice(2, 8);
             if (!builtin && !p.id) id = 'custom-' + Math.random().toString(36).slice(2, 8);
-            const kind = (p.kind === 'gemini' || (!p.kind && meta && meta.kind === 'gemini')) ? 'gemini' : 'openai';
-            return {
+            const kind = (p.kind === 'local' || (!p.kind && meta && meta.kind === 'local')) ? 'local'
+                : (p.kind === 'gemini' || (!p.kind && meta && meta.kind === 'gemini')) ? 'gemini' : 'openai';
+            const out = {
                 id,
                 label: String(p.label || (meta && meta.label) || 'Provedor personalizado').trim() || 'Provedor',
                 kind,
-                baseUrl: String(p.baseUrl || (meta && meta.baseUrl) || '').trim(),
-                model: String(p.model || (meta && meta.model) || '').trim(),
-                apiKey: String(p.apiKey || '').trim(),
+                baseUrl: kind === 'local' ? '' : String(p.baseUrl || (meta && meta.baseUrl) || '').trim(),
+                model: kind === 'local' ? String((meta && meta.model) || p.model || 'mesa-cega-local-v2') : String(p.model || (meta && meta.model) || '').trim(),
+                apiKey: kind === 'local' ? '' : String(p.apiKey || '').trim(),
                 enabled: p.enabled !== false,
                 builtin,
                 custom: !builtin
             };
+            if (out.id === 'deepseek') migrateDeepSeekProvider(out);
+            return out;
         });
     }
 
@@ -189,12 +240,13 @@
         }
         if (d) {
             clubData.aiConfig.deepseekKey = d.apiKey || '';
-            clubData.aiConfig.deepseekUrl = d.baseUrl || 'https://api.deepseek.com/v1/chat/completions';
-            clubData.aiConfig.deepseekModel = d.model || 'deepseek-chat';
+            clubData.aiConfig.deepseekUrl = d.baseUrl || SANDBASE_CHAT_URL;
+            clubData.aiConfig.deepseekModel = d.model || SANDBASE_DEEPSEEK_MODEL;
         }
     }
 
     let clubData = loadClubData();
+    syncLegacyAIConfig();
 
     function createDefaultClubData() {
         const profiles = {
@@ -225,9 +277,9 @@
                 visionMode: 'local',
                 geminiKey: '',
                 geminiModel: 'gemini-3-flash-preview',
-                deepseekUrl: 'https://api.deepseek.com/v1/chat/completions',
+                deepseekUrl: SANDBASE_CHAT_URL,
                 deepseekKey: '',
-                deepseekModel: 'deepseek-chat'
+                deepseekModel: SANDBASE_DEEPSEEK_MODEL
             }
         };
     }
@@ -639,8 +691,13 @@ Se não conseguir ver com clareza ${expectedCount} carta(s), retorne {"cards": [
     }
 
     // ---------- 5c. POOL DE PROVEDORES: CICLO + TROCA AUTOMÁTICA POR COTA/ERRO ----------
+    function isLocalProvider(p) {
+        return Boolean(p && p.kind === 'local');
+    }
+
     function isProviderConfigured(p) {
         if (!p) return false;
+        if (isLocalProvider(p)) return true; // roda no próprio navegador, sem chave/URL
         if (p.kind === 'gemini') return Boolean((p.apiKey || '').trim() && (p.model || '').trim());
         if (!(p.baseUrl || '').trim() || !(p.model || '').trim()) return false;
         if (p.custom) return true; // endpoint local pode não exigir chave
@@ -656,17 +713,24 @@ Se não conseguir ver com clareza ${expectedCount} carta(s), retorne {"cards": [
         return (clubData.aiConfig.providers || []).filter(p => p.enabled !== false && isProviderConfigured(p));
     }
 
-    // Ordem do ciclo: round-robin sobre os provedores ativos, pulando os que estão em descanso.
+    // Ordem do ciclo: round-robin sobre os provedores externos ativos, pulando os que estão em descanso.
+    // A IA Local Offline entra sempre no fim da fila: assume quando não há externos ou quando todos falham.
     function getOrderedProviderChain() {
         const base = getActiveProviders();
+        const remote = base.filter(p => !isLocalProvider(p));
+        const local = base.filter(isLocalProvider);
         const chain = [];
-        if (!base.length) return { chain, base };
-        const start = poolCursor % base.length;
-        for (let step = 0; step < base.length; step++) {
-            const p = base[(start + step) % base.length];
-            if (!isProviderCooling(p)) chain.push(p);
+        if (remote.length) {
+            const start = poolCursor % remote.length;
+            for (let step = 0; step < remote.length; step++) {
+                const p = remote[(start + step) % remote.length];
+                if (!isProviderCooling(p)) chain.push(p);
+            }
         }
-        return { chain, base };
+        local.forEach(p => {
+            if (!isProviderCooling(p)) chain.push(p);
+        });
+        return { chain, base: remote };
     }
 
     function msUntilNextDailyReset(timeZone) {
@@ -693,7 +757,7 @@ Se não conseguir ver com clareza ${expectedCount} carta(s), retorne {"cards": [
     }
 
     function providerShortLabel(provider) {
-        const fixed = { gemini: 'Gemini', groq: 'Groq', openrouter: 'OpenRouter', deepseek: 'DeepSeek' };
+        const fixed = { gemini: 'Gemini', groq: 'Groq', openrouter: 'OpenRouter', deepseek: 'DeepSeek', local: 'Local' };
         if (fixed[provider.id]) return fixed[provider.id];
         const first = String(provider.label || provider.id || 'IA').trim().split(/\s+/)[0];
         return first.slice(0, 12);
@@ -899,7 +963,7 @@ Se não conseguir ver com clareza ${expectedCount} carta(s), retorne {"cards": [
     }
 
     async function callOpenAICompatibleProvider(provider, systemPrompt, userPrompt) {
-        const baseUrl = String(provider.baseUrl || '').trim();
+        const baseUrl = normalizeChatCompletionsUrl(provider.baseUrl);
         const model = String(provider.model || '').trim();
         const headers = { 'Content-Type': 'application/json' };
         const key = String(provider.apiKey || '').trim();
@@ -923,6 +987,7 @@ Se não conseguir ver com clareza ${expectedCount} carta(s), retorne {"cards": [
         if (Array.isArray(content)) content = content.map(p => (p && (p.text || p.content)) || '').join('');
         if (content && typeof content === 'object') content = JSON.stringify(content);
         let parsed = extractJsonObject(content);
+        if (!parsed && msg.reasoning_content) parsed = extractJsonObject(String(msg.reasoning_content));
         if (!parsed && msg.reasoning) parsed = extractJsonObject(String(msg.reasoning));
         if (!parsed) throw makeProviderError(0, 'Resposta inválida do modelo', { isParse: true });
         return parsed;
@@ -933,7 +998,7 @@ Se não conseguir ver com clareza ${expectedCount} carta(s), retorne {"cards": [
         return callOpenAICompatibleProvider(provider, systemPrompt, userPrompt);
     }
 
-    // Higieniza a fala orgânica vinda do modelo (nunca há falas pré-definidas)
+    // Higieniza a fala vinda do modelo ou da IA local antes de exibir no balão
     function sanitizeTableTalk(raw) {
         if (typeof raw !== 'string') return '';
         let t = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
@@ -978,22 +1043,33 @@ REGRAS:
 
         for (let i = 0; i < chain.length; i++) {
             const provider = chain[i];
+            const localEngine = isLocalProvider(provider);
             try {
-                const raw = await callProviderDecision(provider, systemPrompt, compactState);
+                const raw = localEngine
+                    ? localHeuristicDecision(player, charInfo, toCall, minRaiseTotal)
+                    : await callProviderDecision(provider, systemPrompt, compactState);
                 if (!raw || !['fold', 'check', 'call', 'raise'].includes(raw.action)) {
                     throw makeProviderError(0, 'Resposta sem ação válida', { isParse: true });
                 }
                 decision = raw;
                 player.engine = providerShortLabel(provider);
-                markProviderSuccess(provider);
-                if (base.length) {
-                    const idx = base.findIndex(p => p.id === provider.id);
-                    if (idx >= 0) poolCursor = (idx + 1) % base.length;
+                if (!localEngine) {
+                    markProviderSuccess(provider);
+                    if (base.length) {
+                        const idx = base.findIndex(p => p.id === provider.id);
+                        if (idx >= 0) poolCursor = (idx + 1) % base.length;
+                    }
+                    if (uiState.lastEngineLabel === 'local') {
+                        addLog(`${provider.label} assumiu as decisões das IAs novamente.`, 'emerald');
+                    }
+                    uiState.lastEngineLabel = provider.id;
+                } else {
+                    if (lastFailure && Date.now() - (uiState.poolToastAt || 0) > 45000) {
+                        uiState.poolToastAt = Date.now();
+                        addLog('IA Local Offline assumiu a mesa sem depender de API.', 'emerald');
+                    }
+                    uiState.lastEngineLabel = 'local';
                 }
-                if (uiState.lastEngineLabel === 'local') {
-                    addLog(`${provider.label} assumiu as decisões das IAs novamente.`, 'emerald');
-                }
-                uiState.lastEngineLabel = provider.id;
                 break;
             } catch (err) {
                 const info = recordProviderFailure(provider, err);
@@ -1009,13 +1085,13 @@ REGRAS:
 
         if (!decision) {
             decision = localHeuristicDecision(player, charInfo, toCall, minRaiseTotal);
-            player.engine = 'local';
+            player.engine = 'Local';
             if (lastFailure && Date.now() - (uiState.poolToastAt || 0) > 45000) {
                 uiState.poolToastAt = Date.now();
-                showToast(`${lastFailure.provider.label}: ${lastFailure.reason}. IA local assume até a cota liberar.`, 'warn');
+                showToast(`${lastFailure.provider.label}: ${lastFailure.reason}. IA local assume as jogadas.`, 'warn');
             }
             if (uiState.lastEngineLabel !== 'local') {
-                addLog('IA local assume as jogadas (sem provedor disponível agora; sem falas).', 'rose');
+                addLog('IA local de emergência assume as jogadas (roda no aparelho, sem API).', 'rose');
             }
             uiState.lastEngineLabel = 'local';
         }
@@ -1035,43 +1111,264 @@ REGRAS:
         return decision;
     }
 
-    // Fallback inteligente local respeitando a personalidade do personagem
+    // ---------- 7b. IA LOCAL OFFLINE (SEM API): EQUITY + POT ODDS + PERSONALIDADE ----------
+    const LOCAL_TALK = {
+        valdir: {
+            raise: ['Vou aumentar. Mão boa por aqui.', 'Chegou a hora de cobrar.', 'Aumento devagar, sem loucura.'],
+            bluff: ['Não gosto de barulho, mas dessa vez pago para ver.', 'Confio no que veio.'],
+            call: ['Eu pago, mas com cautela.', 'Vamos ver mais uma.', 'Tá caro, mas eu acompanho.'],
+            check: ['Mesa tranquila. Passo.', 'Fico por aqui.', 'Sem pressa.'],
+            fold: ['Não vale a pena.', 'Essa eu deixo passar.', 'Mão fraca. Fora.']
+        },
+        camila: {
+            raise: ['Pressão na mesa.', 'Aposta calculada. Paga quem quiser.', 'Seu stack tá ficando curto.'],
+            bluff: ['Não precisa ter medo. Ou precisa?', 'Vou cobrar o preço da curiosidade.'],
+            call: ['Curioso. Vou pagar.', 'Ainda não é hora de soltar.', 'Vejo mais uma.'],
+            check: ['De graça? Então passa.', 'Vamos ver o que vem.'],
+            fold: ['Não vou pagar capricho.', 'Você venceu essa rodada.', 'Fora. Sem drama.']
+        },
+        beto: {
+            raise: ['Tá com medo? Aumenta!', 'Fumaça na mesa!', 'Vou botar pressão.'],
+            bluff: ['Isso aqui é blefe? Só pagando pra saber.', 'Relaxa, é presente.'],
+            call: ['Gostei. Vou pagar.', 'Calma que eu acompanho.', 'Quero ver essa história.'],
+            check: ['Passo, mas fica esperto.', 'Tô só observando.'],
+            fold: ['Essa foi boa demais.', 'Recuo. Dessa vez.', 'Não caio no conto.']
+        },
+        lurdes: {
+            raise: ['Ai, meu filho, agora vou aumentar.', 'Esse eu gostei.', 'Tá na hora de botar mais fichas.'],
+            bluff: ['Você não vai apostar tudo isso, né?', 'Tô desconfiada, mas vou testar.'],
+            call: ['Eu pago, sempre pago.', 'Deixa eu ver mais uma cartinha.', 'Tá bom, vai.'],
+            check: ['Tá calminho, né?', 'Vou dar um check.', 'Passo, mas tô aqui.'],
+            fold: ['Ai não, dessa vez passo.', 'Tá muito caro, meu filho.', 'Essa eu deixo.']
+        },
+        rafa: {
+            raise: ['Bora pro caos!', 'Coragem é moeda.', 'Vamos apimentar isso.'],
+            bluff: ['Confia no caos.', 'Se eu tô calmo, o perigo é maior.'],
+            call: ['Só uma coisinha… eu pago.', 'Tô dentro.', 'Aceito o desafio.'],
+            check: ['Tô deixando você achar que tô fraco.', 'Check pra esconder o jogo.'],
+            fold: ['Opa, segura aí.', 'Nem o Coringa paga isso.', 'Recuo, mas volto.']
+        },
+        tadeu: {
+            raise: ['Armadilha aberta.', 'O lobo acorda.', 'Agora o preço mudou.'],
+            bluff: ['Você ouviu algum barulho?', 'A floresta está silenciosa demais.'],
+            call: ['Vou deixar você confortável.', 'Ainda não mostro as garras.', 'Pago e observo.'],
+            check: ['Fique à vontade.', 'Silêncio na floresta.', 'Check. Continue.'],
+            fold: ['O lobo sabe a hora de recuar.', 'Não hoje.', 'Recolho as garras.']
+        },
+        nanda: {
+            raise: ['EV positivo. Aumento.', 'Os números pedem aposta.', 'Pressão na frequência certa.'],
+            bluff: ['A matemática também blefa.', 'Frequência balanceada.'],
+            call: ['Pot odds justificam.', 'Call equilibrado.', 'Preço aceitável.'],
+            check: ['Check para controle de pote.', 'Sem valor extra aqui.', 'Observo a resposta.'],
+            fold: ['EV negativo. Fold.', 'Fora do preço.', 'Não pago essa.']
+        },
+        arnaldo: {
+            raise: ['Nos meus tempos era assim: aumento.', 'Isso não é blefe, é respeito.', 'Mini-raise de veterano.'],
+            bluff: ['Já vi essa cena antes.', 'Garoto, você não engana um velho.'],
+            call: ['Antigamente ninguém pagava isso.', 'Tá bom, eu vejo.', 'Respeito seu raise.'],
+            check: ['Já vi essa cena.', 'Passo e espero.', 'Calma, garoto.'],
+            fold: ['Opa, respeito.', 'Essa carta não me ajuda.', 'Fico de fora.']
+        }
+    };
+
+    function clampLocal(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    function localPreflopStrength(hole) {
+        const v1 = RANK_VALUE[hole[0][0]] || 2;
+        const v2 = RANK_VALUE[hole[1][0]] || 2;
+        const hi = Math.max(v1, v2);
+        const lo = Math.min(v1, v2);
+        if (hi === lo) return clampLocal(0.46 + (hi - 2) * (0.44 / 12), 0.46, 0.92);
+        let score = 0.11 + (hi - 2) * 0.027 + (lo - 2) * 0.0115;
+        if (hole[0][1] === hole[1][1]) score += 0.06;
+        const gap = hi - lo - 1;
+        if (gap === 0) score += 0.045;
+        else if (gap === 1) score += 0.018;
+        else if (gap >= 3) score -= 0.025;
+        if (hi === 14 && lo >= 10) score += 0.035;
+        return clampLocal(score, 0.12, 0.9);
+    }
+
+    // Equity aproximada: fórmula pré-flop e simulação de Monte Carlo no pós-flop.
+    function localEstimateEquity(player) {
+        const hole = Array.isArray(player.holeCards) ? player.holeCards : [];
+        if (hole.length < 2) return 0.32;
+        const board = game.communityCards || [];
+        const opponents = Math.max(1, game.players.filter(p => !p.folded && p.id !== player.id).length);
+        if (board.length === 0) {
+            return clampLocal(localPreflopStrength(hole) - Math.min(0.18, (opponents - 1) * 0.025), 0.08, 0.96);
+        }
+        const known = new Set([...hole, ...board]);
+        const deck = [];
+        for (const s of SUITS) {
+            for (const r of RANKS) {
+                const c = r + s;
+                if (!known.has(c)) deck.push(c);
+            }
+        }
+        const boardNeed = Math.max(0, 5 - board.length);
+        const drawCount = boardNeed + opponents * 2;
+        const sims = board.length >= 5 ? 60 : board.length === 4 ? 80 : 100;
+        let points = 0;
+        for (let n = 0; n < sims; n++) {
+            for (let i = 0; i < drawCount; i++) {
+                const j = i + Math.floor(Math.random() * (deck.length - i));
+                const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+            }
+            const runout = boardNeed ? board.concat(deck.slice(0, boardNeed)) : board;
+            const myScore = evaluateBestHand([...hole, ...runout]).score;
+            let cursor = boardNeed;
+            let beaten = false;
+            let tied = 0;
+            for (let o = 0; o < opponents; o++) {
+                const oppHole = [deck[cursor++], deck[cursor++]];
+                const oppScore = evaluateBestHand([...oppHole, ...runout]).score;
+                if (oppScore > myScore) { beaten = true; break; }
+                if (oppScore === myScore) tied++;
+            }
+            if (!beaten) points += 1 / (tied + 1);
+        }
+        return points / sims;
+    }
+
+    function localTableTalk(charInfo, action, isBluff) {
+        const table = LOCAL_TALK[charInfo.id];
+        if (!table) return '';
+        const stats = charInfo.stats || { agg: 50, bluff: 50, risk: 50 };
+        let chance = action === 'raise' ? 0.42 : action === 'call' ? 0.24 : action === 'check' ? 0.16 : 0.12;
+        chance += ((Number(stats.agg) || 50) - 50) / 100 * 0.12;
+        if (isBluff) chance += 0.12;
+        if (Math.random() > clampLocal(chance, 0.04, 0.72)) return '';
+        let key = action;
+        if (isBluff && table.bluff && table.bluff.length && Math.random() < 0.55) key = 'bluff';
+        const lines = table[key] || table[action] || [];
+        if (!lines.length) return '';
+        const recent = (game.talkHistory || []).join(' ');
+        const fresh = lines.filter(line => !recent.includes(line));
+        const pool = fresh.length ? fresh : lines;
+        return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    // Decisão da IA Local: equity simulada, pot odds e ajustes por personagem.
     function localHeuristicDecision(player, charInfo, toCall, minRaiseTotal) {
-        const allCards = [...player.holeCards, ...game.communityCards];
-        let strength = 0.35;
+        const stats = charInfo.stats || { agg: 50, bluff: 50, risk: 50 };
+        const agg = clampLocal((Number(stats.agg) || 50) / 100, 0, 1);
+        const bluff = clampLocal((Number(stats.bluff) || 50) / 100, 0, 1);
+        const risk = clampLocal((Number(stats.risk) || 50) / 100, 0, 1);
+        const activeOpp = Math.max(1, game.players.filter(p => !p.folded && p.id !== player.id).length);
+        const equity = localEstimateEquity(player);
+        const eff = clampLocal(equity + (Math.random() - 0.5) * 0.045, 0.02, 0.99);
+        const pot = Math.max(1, game.pot);
+        const boardCount = (game.communityCards || []).length;
+        const isPreflop = boardCount === 0;
+        const canCheck = toCall === 0;
+        const maxTotal = player.stack + player.bet;
+        const minRaise = Math.min(maxTotal, Math.max(minRaiseTotal, game.currentBet + game.minRaise));
+        const canRaise = player.stack > toCall && maxTotal > game.currentBet;
+        const potOdds = toCall > 0 ? toCall / (pot + toCall) : 0;
+        const stackPressure = player.stack > 0 ? toCall / (player.stack + toCall) : 1;
 
-        if (allCards.length >= 5) {
-            const ev = evaluateBestHand(allCards);
-            strength = Math.min(0.98, 0.25 + ev.category * 0.14);
-        } else if (player.holeCards.length === 2) {
-            const v1 = RANK_VALUE[player.holeCards[0][0]];
-            const v2 = RANK_VALUE[player.holeCards[1][0]];
-            const paired = v1 === v2;
-            const suited = player.holeCards[0][1] === player.holeCards[1][1];
-            strength = ((v1 + v2) / 28) * 0.65 + (paired ? 0.28 : 0) + (suited ? 0.07 : 0);
+        let callAdjust = 0;
+        let valueAdj = 0;
+        let bluffMult = 1;
+        let sizingBoost = 0;
+        switch (charInfo.id) {
+            case 'valdir': callAdjust = -0.045; valueAdj = 0.05; bluffMult = 0.35; sizingBoost = -0.08; break;
+            case 'camila': callAdjust = -0.005; valueAdj = 0.015; bluffMult = 0.85; sizingBoost = 0.04; break;
+            case 'beto': callAdjust = 0.02; valueAdj = -0.035; bluffMult = 1.45; sizingBoost = 0.12; break;
+            case 'lurdes': callAdjust = 0.10; valueAdj = 0.08; bluffMult = 0.15; sizingBoost = -0.12; break;
+            case 'rafa': callAdjust = 0.025; valueAdj = -0.055; bluffMult = 1.55; sizingBoost = 0.22; break;
+            case 'tadeu': callAdjust = 0.0; valueAdj = 0.02; bluffMult = 1.0; break;
+            case 'nanda': callAdjust = -0.015; valueAdj = 0.0; bluffMult = 0.8; sizingBoost = 0.02; break;
+            case 'arnaldo': callAdjust = 0.01; valueAdj = 0.02; bluffMult = 0.7; sizingBoost = -0.05; break;
         }
 
-        const aggFactor = charInfo.stats.agg / 100;
-        const bluffChance = (charInfo.stats.bluff / 100) * 0.28;
-        const isBluffing = Math.random() < bluffChance;
-        const effective = isBluffing ? Math.max(strength, 0.78) : strength;
+        const clampRaise = value => {
+            const rounded = Math.round(value / 10) * 10;
+            return Math.max(minRaise, Math.min(maxTotal, Math.max(minRaise, rounded)));
+        };
+        const valueThreshold = (isPreflop ? 0.56 : 0.60) + valueAdj + (activeOpp >= 3 ? 0.03 : 0);
+        const strongThreshold = (isPreflop ? 0.65 : 0.71) + valueAdj + (activeOpp >= 3 ? 0.035 : 0);
+        const slowplay = charInfo.id === 'tadeu' && !isPreflop && boardCount < 5 && eff >= strongThreshold && Math.random() < 0.45;
+        const streetBluff = isPreflop ? 0.55 : (boardCount === 3 ? 0.95 : boardCount === 4 ? 1 : 0.78);
+        const oppBluff = activeOpp <= 1 ? 1.35 : (activeOpp >= 3 ? 0.55 : 1);
+        const wantsBluff = eff < 0.46 && Math.random() < bluff * 0.24 * bluffMult * streetBluff * oppBluff;
 
-        // Fallback local não tem fala: os balões só exibem o que o modelo realmente decidiu dizer.
-        if (toCall === 0) {
-            if (effective > 0.65 && Math.random() < aggFactor + 0.2) {
-                return { action: 'raise', amount: minRaiseTotal };
+        const raiseToValue = tier => {
+            if (isPreflop) {
+                if (game.currentBet <= clubData.bigBlind + 1) {
+                    const mult = 2.3 + risk * 0.65 + sizingBoost + (charInfo.id === 'arnaldo' ? -0.25 : 0);
+                    return clampRaise(clubData.bigBlind * mult);
+                }
+                const mult = 2.4 + risk * 0.55 + sizingBoost;
+                return clampRaise(game.currentBet * mult + Math.round(pot * 0.1));
             }
-            return { action: 'check', amount: 0 };
+            let frac = 0.42 + risk * 0.28 + sizingBoost;
+            if (tier === 'strong') frac += 0.12;
+            if (charInfo.id === 'arnaldo') frac = Math.min(frac, 0.48);
+            if (charInfo.id === 'rafa' && Math.random() < 0.26) frac += 0.5;
+            return clampRaise(game.currentBet + Math.round((pot + toCall) * Math.max(0.28, frac)));
+        };
+        const raiseToBluff = () => {
+            if (isPreflop) {
+                if (game.currentBet <= clubData.bigBlind + 1) {
+                    return clampRaise(clubData.bigBlind * (2.2 + risk * 0.35));
+                }
+                return clampRaise(game.currentBet * (2.35 + risk * 0.45));
+            }
+            let frac = 0.42 + risk * 0.24;
+            if (charInfo.id === 'rafa' && Math.random() < 0.22) frac += 0.4;
+            return clampRaise(game.currentBet + Math.round((pot + toCall) * frac));
+        };
+        const maybeShove = (target, strength) => {
+            if (charInfo.id === 'rafa' && strength >= 0.82 && Math.random() < 0.32) return maxTotal;
+            if (target >= maxTotal * 0.85) return maxTotal;
+            return target;
+        };
+
+        let action = 'fold';
+        let amount = 0;
+        let wasBluff = false;
+
+        if (canCheck) {
+            if (!slowplay && canRaise && eff >= valueThreshold) {
+                action = 'raise';
+                amount = maybeShove(raiseToValue(eff >= strongThreshold ? 'strong' : 'value'), eff);
+            } else if (!slowplay && canRaise && wantsBluff) {
+                action = 'raise';
+                amount = raiseToBluff();
+                wasBluff = true;
+            } else {
+                action = 'check';
+            }
+        } else if (canRaise && !slowplay && eff >= strongThreshold && Math.random() < 0.62 + agg * 0.33) {
+            action = 'raise';
+            amount = maybeShove(raiseToValue('strong'), eff);
+        } else if (canRaise && wantsBluff && toCall <= pot * (0.45 + 0.4 * risk) && Math.random() < 0.45 + agg * 0.3) {
+            action = 'raise';
+            amount = raiseToBluff();
+            wasBluff = true;
         } else {
-            const potOdds = toCall / (game.pot + toCall + 1);
-            if (effective > 0.75 && Math.random() < aggFactor) {
-                return { action: 'raise', amount: minRaiseTotal };
+            const impliedOdds = !isPreflop && boardCount < 5 && equity > 0.25 ? 0.035 : 0;
+            const callThreshold = potOdds + 0.02 + callAdjust - impliedOdds + (stackPressure > 0.5 ? 0.055 : 0);
+            const cheapCall = toCall <= Math.max(clubData.bigBlind, pot * 0.08) && equity > 0.22 + callAdjust * 0.5;
+            const lurdesCall = charInfo.id === 'lurdes' && equity > 0.16 && stackPressure < 0.35;
+            if (eff >= callThreshold || cheapCall || lurdesCall) {
+                action = 'call';
+                amount = toCall;
+            } else {
+                action = 'fold';
+                amount = 0;
             }
-            if (effective > potOdds + 0.12 || (charInfo.id === 'lurdes' && toCall <= game.pot * 0.6)) {
-                return { action: 'call', amount: toCall };
-            }
-            return { action: 'fold', amount: 0 };
         }
+
+        return {
+            action,
+            amount,
+            table_talk: localTableTalk(charInfo, action, wasBluff)
+        };
     }
 
 
@@ -2625,6 +2922,10 @@ REGRAS:
 
     function providerStatusInfo(p) {
         if (p.enabled === false) return { key: 'off', text: 'Desativado' };
+        const isLocal = isLocalProvider(p) || (getProviderMeta(p).kind === 'local');
+        if (isLocal) {
+            return { key: 'ready', text: 'Sempre disponível · offline' };
+        }
         if (!isProviderConfigured(p)) {
             let text = 'Sem chave';
             if (p.kind === 'openai' && !(p.baseUrl || '').trim()) text = 'Informe a Base URL';
@@ -2645,24 +2946,14 @@ REGRAS:
         box.innerHTML = list.map(p => {
             const meta = getProviderMeta(p);
             const st = providerStatusInfo(p);
-            const isGemini = p.kind === 'gemini';
+            const isLocal = isLocalProvider(p) || meta.kind === 'local';
+            const isGemini = !isLocal && (p.kind === 'gemini' || meta.kind === 'gemini');
             const keyPlaceholder = meta.keyPlaceholder || 'cole sua chave';
-            const showUrlField = !isGemini;
+            const showUrlField = !isGemini && !isLocal;
             const safeId = escapeHtml(p.id);
             const modelPlaceholder = (meta.modelHint || '').replace(/^Ex\.:\s*|^Modelos grátis:\s*/, '').split('·')[0].trim() || 'modelo';
-            return `
-                <div class="engine-card provider-card" data-provider-id="${safeId}">
-                    <div class="engine-card__head">
-                        <div class="provider-card__headline">
-                            <span class="engine-card__title">${escapeHtml(meta.label || p.label)}</span>
-                            <span class="badge badge--${meta.tone || 'indigo'}">${escapeHtml(meta.badge || 'Personalizado')}</span>
-                        </div>
-                        <label class="check-row check-row--compact">
-                            <input type="checkbox" class="switch" data-field="enabled" ${p.enabled !== false ? 'checked' : ''}>
-                            <span>Ativo</span>
-                        </label>
-                    </div>
-                    <p class="modal-text">${escapeHtml(meta.desc || '')}${meta.keyUrl ? ` <a class="text-link" href="${meta.keyUrl}" target="_blank" rel="noopener">${escapeHtml(meta.keyCta || 'Obter chave')}</a>` : ''}</p>
+            const fieldsHtml = isLocal ? `
+                    <p class="provider-card__hint">Não requer chave, internet ou cota. Entra por último no ciclo como reserva garantida e também fala na mesa.</p>` : `
                     ${p.custom ? `
                     <label class="field">
                         <span class="field-label">Nome do provedor</span>
@@ -2682,13 +2973,27 @@ REGRAS:
                     <label class="field">
                         <span class="field-label">Base URL (compatível com OpenAI)</span>
                         <input data-field="baseUrl" type="url" class="input" value="${escapeHtml(p.baseUrl || (meta.baseUrl || ''))}" placeholder="https://.../v1/chat/completions" autocomplete="off">
-                    </label>` : ''}
+                    </label>` : ''}`;
+            return `
+                <div class="engine-card provider-card${isLocal ? ' engine-card--local' : ''}" data-provider-id="${safeId}">
+                    <div class="engine-card__head">
+                        <div class="provider-card__headline">
+                            <span class="engine-card__title">${escapeHtml(meta.label || p.label)}</span>
+                            <span class="badge badge--${meta.tone || 'indigo'}">${escapeHtml(meta.badge || 'Personalizado')}</span>
+                        </div>
+                        <label class="check-row check-row--compact">
+                            <input type="checkbox" class="switch" data-field="enabled" ${p.enabled !== false ? 'checked' : ''}>
+                            <span>Ativo</span>
+                        </label>
+                    </div>
+                    <p class="modal-text">${escapeHtml(meta.desc || '')}${meta.keyUrl ? ` <a class="text-link" href="${meta.keyUrl}" target="_blank" rel="noopener">${escapeHtml(meta.keyCta || 'Obter chave')}</a>` : ''}</p>
+                    ${fieldsHtml}
                     <div class="provider-card__foot">
                         <span class="provider-status provider-status--${st.key}"><i></i>${escapeHtml(st.text)}</span>
                         ${st.key === 'cooldown' ? `<button type="button" class="link-btn" onclick="resetProviderCooldown('${safeId}')">Reativar agora</button>` : ''}
                         ${p.custom ? `<button type="button" class="link-btn link-btn--danger" onclick="removeCustomProvider('${safeId}')">Remover</button>` : ''}
                     </div>
-                    ${meta.modelHint ? `<p class="provider-card__hint">${escapeHtml(meta.modelHint)}</p>` : ''}
+                    ${!isLocal && meta.modelHint ? `<p class="provider-card__hint">${escapeHtml(meta.modelHint)}</p>` : ''}
                 </div>
             `;
         }).join('');
@@ -2706,12 +3011,14 @@ REGRAS:
             return el.type === 'checkbox' ? el.checked : el.value.trim();
         };
         const baseVal = read('baseUrl');
+        const resolvedKind = (prev.kind === 'local' || meta.kind === 'local') ? 'local'
+            : (prev.kind === 'gemini' || meta.kind === 'gemini') ? 'gemini' : 'openai';
         const draft = {
             ...prev,
-            kind: (prev.kind === 'gemini' || meta.kind === 'gemini') ? 'gemini' : 'openai',
-            apiKey: read('apiKey') || '',
-            baseUrl: baseVal !== null ? baseVal : (prev.baseUrl || meta.baseUrl || ''),
-            model: read('model') || '',
+            kind: resolvedKind,
+            apiKey: resolvedKind === 'local' ? '' : (read('apiKey') || ''),
+            baseUrl: resolvedKind === 'local' ? '' : (baseVal !== null ? baseVal : (prev.baseUrl || meta.baseUrl || '')),
+            model: resolvedKind === 'local' ? (prev.model || meta.model || 'mesa-cega-local-v2') : (read('model') || ''),
             enabled: Boolean(read('enabled'))
         };
         const st = providerStatusInfo(draft);
@@ -2740,13 +3047,15 @@ REGRAS:
             const isBuiltin = Boolean(PROVIDER_PRESETS.find(x => x.id === id));
             const labelVal = read('label');
             const baseVal = read('baseUrl');
+            const resolvedKind = (prev.kind === 'local' || meta.kind === 'local') ? 'local'
+                : (prev.kind === 'gemini' || meta.kind === 'gemini') ? 'gemini' : 'openai';
             out.push({
                 id,
                 label: String(labelVal || meta.label || prev.label || 'Provedor').trim() || 'Provedor',
-                kind: (prev.kind === 'gemini' || meta.kind === 'gemini') ? 'gemini' : 'openai',
-                baseUrl: baseVal !== null ? baseVal : (prev.baseUrl || meta.baseUrl || ''),
-                model: read('model') || '',
-                apiKey: read('apiKey') || '',
+                kind: resolvedKind,
+                baseUrl: resolvedKind === 'local' ? '' : (baseVal !== null ? baseVal : (prev.baseUrl || meta.baseUrl || '')),
+                model: resolvedKind === 'local' ? (prev.model || meta.model || 'mesa-cega-local-v2') : (read('model') || ''),
+                apiKey: resolvedKind === 'local' ? '' : (read('apiKey') || ''),
                 enabled: Boolean(read('enabled')),
                 builtin: isBuiltin,
                 custom: !isBuiltin
@@ -2824,7 +3133,7 @@ REGRAS:
         closeModal('modal-settings');
         const active = getActiveProviders().length;
         if (active) showToast(`Provedores salvos: ${active} ativo(s) no ciclo.`, 'success');
-        else showToast('Salvo. Nenhum provedor com chave: as IAs seguem no fallback local.', 'warn');
+        else showToast('Salvo. Nenhum provedor ativo: a IA local de emergência assume as jogadas.', 'warn');
     }
 
     function exportClubBackup() {

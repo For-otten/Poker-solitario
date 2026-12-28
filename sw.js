@@ -1,5 +1,5 @@
 /* Mesa Cega — Service Worker (PWA offline-first para o app shell) */
-const VERSION = 'mesa-cega-v6';
+const VERSION = 'mesa-cega-v7';
 const BASE = new URL('./', self.location.href);
 const asset = (p) => new URL(p, BASE).href;
 const APP_SHELL = asset('index.html');

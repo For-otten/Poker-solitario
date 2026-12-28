@@ -232,3 +232,230 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* ---------- Desktop / telas grandes (PC e notebooks) ---------- */
+@media (min-width: 960px) {
+    .site-header { padding: 12px clamp(16px, 2.2vw, 32px); gap: 16px; }
+    .brand { gap: 13px; }
+    .brand__mark { width: 46px; height: 46px; border-radius: 13px; }
+    .brand__mark .icon { width: 24px; height: 24px; }
+    .brand__name { font-size: 25px; }
+    .brand__tag { font-size: 10.5px; margin-top: 3px; }
+    .header-nav { gap: 8px; }
+    .nav-btn { height: 40px; padding: 0 14px; border-radius: 12px; font-size: 13px; gap: 8px; }
+    .nav-btn .icon { width: 18px; height: 18px; }
+    .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+    .icon-btn .icon { width: 19px; height: 19px; }
+
+    .table-view {
+        max-width: min(1560px, 94vw);
+        padding: 18px clamp(16px, 2vw, 30px) 36px;
+        gap: 16px;
+    }
+
+    .btn { height: 44px; padding: 0 18px; font-size: 14px; border-radius: 13px; }
+    .btn .icon { width: 18px; height: 18px; }
+    .btn--sm { height: 38px; padding: 0 14px; font-size: 13px; }
+    .btn--lg { height: 52px; font-size: 15px; border-radius: 15px; }
+    .btn--xl { height: 64px; font-size: 16px; }
+
+    .guide-bar { border-radius: 22px; }
+    .guide-bar__main { padding: 15px 18px; gap: 15px; }
+    .guide-badge { width: 46px; height: 46px; border-radius: 14px; }
+    .guide-badge .icon { width: 23px; height: 23px; }
+    .eyebrow { font-size: 10.5px; }
+    .guide-text { font-size: 15px; margin-top: 3px; }
+    .stepper li { padding: 9px 6px; font-size: 11.5px; gap: 7px; }
+    .stepper li span { font-size: 11.5px; }
+
+    .poker-table__rail { padding: clamp(12px, 1.1vw, 18px); border-radius: 44px; }
+    .poker-table__felt {
+        min-height: clamp(450px, 52vh, 560px);
+        padding: clamp(16px, 1.5vw, 26px);
+        border-radius: 34px;
+        gap: 18px;
+    }
+    .felt-mark .icon { width: 132px; height: 132px; }
+    .felt-mark span { font-size: 17px; }
+    .felt-line { inset: clamp(18px, 1.8vw, 28px) clamp(34px, 4.5vw, 70px); }
+
+    .ai-seats { grid-template-columns: repeat(auto-fit, minmax(170px, 200px)); gap: 12px; padding-top: 6px; }
+    .seat { padding: 10px 12px 9px; border-radius: 18px; gap: 7px; }
+    .seat__head { gap: 10px; }
+    .seat__avatar { width: 42px; height: 42px; font-size: 20px; }
+    .seat__name { font-size: 14px; }
+    .seat__stack { font-size: 13.5px; }
+    .seat__engine { font-size: 8.5px; padding: 2px 6px; }
+    .seat__cards { min-height: 52px; gap: 5px; }
+    .seat__empty { font-size: 11px; }
+    .seat__action { font-size: 11.5px; padding: 4px 9px; border-radius: 8px; }
+    .seat__dealer { width: 25px; height: 25px; font-size: 12.5px; top: -9px; right: -7px; }
+    .seat__talk { max-width: 250px; padding: 8px 12px; border-radius: 12px; font-size: 12.5px; }
+
+    .pcard--sm { width: 36px; border-radius: 6px; }
+    .pcard--sm .pcard__idx b { font-size: 12px; }
+    .pcard--sm .pcard__idx i { font-size: 9.5px; }
+    .pcard--sm .pcard__pip { font-size: 18px; }
+    .pcard--md, .pcard-slot { width: clamp(54px, 4.4vw, 72px); border-radius: 9px; }
+    .pcard--md .pcard__idx b { font-size: 17px; }
+    .pcard--md .pcard__idx i { font-size: 13px; }
+    .pcard--md .pcard__pip { font-size: 31px; }
+    .pcard--back.pcard--md::before { font-size: 29px; }
+    .pcard--lg { width: 86px; border-radius: 10px; }
+    .pcard--lg .pcard__idx b { font-size: 21px; }
+    .pcard--lg .pcard__idx i { font-size: 16px; }
+    .pcard--lg .pcard__pip { font-size: 38px; }
+    .community-cards { min-height: 102px; gap: clamp(7px, .8vw, 12px); }
+
+    .table-center { gap: 12px; margin: 4px 0; }
+    .pot-pill { height: 42px; padding: 0 18px; gap: 9px; }
+    .pot-pill .icon { width: 20px; height: 20px; }
+    .pot-label { font-size: 11px; }
+    .pot-pill strong { font-size: 26px; }
+    .blinds-pill { font-size: 12px; padding: 6px 13px; }
+    .table-banner { max-width: min(620px, 90%); padding: 10px 20px; font-size: 14px; border-radius: 14px; }
+
+    .you { width: min(620px, 100%); padding: 12px 16px; border-radius: 20px; gap: 14px; }
+    .you__avatar { width: 50px; height: 50px; border-radius: 15px; }
+    .you__avatar .icon { width: 26px; height: 26px; }
+    .you__name { font-size: 20px; gap: 8px; }
+    .you__turn { font-size: 9.5px; padding: 3px 8px; }
+    .you__stack { font-size: 14.5px; margin-top: 3px; }
+    .you__physical { font-size: 10px; padding: 8px 12px; border-radius: 11px; }
+
+    .action-panel { padding: 16px 18px; gap: 12px; border-radius: 24px; }
+    .action-waiting__text { font-size: 14px; }
+    .action-controls { gap: 12px; }
+    .action-buttons { gap: 10px; }
+    .action-btn { height: 62px; border-radius: 16px; font-size: 17px; }
+    .action-btn__label { font-size: 17px; }
+    .action-btn__sub { font-size: 9.5px; }
+    .raise-box { padding: 12px; gap: 14px; border-radius: 16px; }
+    .chip-btn { height: 36px; padding: 0 14px; font-size: 12.5px; border-radius: 10px; }
+    .raise-slider-wrap { gap: 12px; }
+    .raise-slider-wrap input[type="range"] { height: 8px; }
+    .raise-value { font-size: 18px; min-width: 84px; }
+
+    .log-panel { padding: 16px 18px; border-radius: 24px; }
+    .log-head { margin-bottom: 10px; }
+    .log-head h3 { font-size: 11.5px; }
+    .chip-label { font-size: 11.5px; padding: 4px 11px; }
+    .game-log { height: clamp(120px, 16vh, 170px); font-size: 13.5px; gap: 5px; }
+    .log-line { padding-left: 13px; }
+    .log-line::before { width: 4px; height: 4px; }
+
+    .toast-container { top: 76px; right: 22px; max-width: 420px; gap: 10px; }
+    .toast { padding: 13px 16px; font-size: 13.5px; border-radius: 16px; }
+
+    .modal { padding: 24px; }
+    .modal-card { border-radius: 30px; max-height: 92dvh; }
+    .modal-card--sm { max-width: 760px; }
+    .modal-card--md { max-width: 1060px; }
+    .modal-card--camera { max-width: 660px; }
+    .modal-head { padding: 22px 26px 16px; gap: 16px; }
+    .modal-head h3 { font-size: 26px; }
+    .modal-sub { font-size: 13px; margin-top: 5px; }
+    .modal-body { padding: 22px 26px 26px; }
+    .stack { gap: 16px; }
+    .modal-text { font-size: 13.5px; line-height: 1.6; }
+
+    .engine-card { padding: 16px 18px; border-radius: 18px; gap: 10px; }
+    .engine-card__title { font-size: 15px; }
+    .engine-card .modal-text { font-size: 13px; }
+    .badge { font-size: 9.5px; padding: 4px 10px; }
+    .providers-list { gap: 12px; }
+    .provider-card__headline { gap: 8px; }
+    .provider-card__foot { gap: 10px; }
+    .provider-card__hint { font-size: 12px; line-height: 1.5; }
+    .provider-status { font-size: 12px; gap: 7px; }
+    .provider-status i { width: 7px; height: 7px; }
+    .check-row { font-size: 13px; }
+    .check-row--compact { font-size: 12.5px; }
+    .link-btn { font-size: 12.5px; }
+    .field { gap: 6px; }
+    .field-label { font-size: 11px; }
+    .field-grid { gap: 12px; }
+    .input, .select { height: 44px; padding: 0 14px; font-size: 14px; border-radius: 12px; }
+    .select { padding-right: 38px; }
+    .switch { width: 44px; height: 24px; }
+    .switch::after { width: 18px; height: 18px; }
+    .switch:checked::after { left: 22px; }
+
+    .pair-box { padding: 22px; gap: 16px; border-radius: 20px; }
+    .qr-frame { width: 208px; height: 208px; padding: 12px; border-radius: 18px; }
+    .qr-frame img, .qr-frame canvas { width: 184px !important; height: 184px !important; }
+    #host-room-code { font-size: 18px; padding: 8px 14px; }
+    .pair-status { font-size: 13px; }
+    .pair-join { gap: 10px; padding-top: 16px; }
+
+    .club-settings { gap: 12px; }
+    .setting-tile { padding: 14px 15px; border-radius: 16px; }
+    .setting-tile--check { padding-right: 64px; }
+    .setting-tile--check .switch { right: 15px; top: 14px; }
+    .setting-tile__label { font-size: 13px; }
+    .setting-tile__hint { font-size: 11.5px; }
+    .setting-tile .select { height: 38px; font-size: 13px; }
+    .roster-grid { gap: 12px; }
+    .roster-card { padding: 14px; border-radius: 18px; gap: 11px; }
+    .avatar { width: 44px; height: 44px; font-size: 21px; }
+    .roster-card__name { font-size: 15px; }
+    .roster-card__style { font-size: 11.5px; }
+    .seat-toggle { height: 34px; font-size: 12px; padding: 0 13px; }
+    .stat { font-size: 10px; }
+    .stat__track { height: 5px; }
+    .roster-card__bank { font-size: 13.5px; }
+
+    .records-grid { gap: 12px; }
+    .record-card { padding: 15px 12px; border-radius: 18px; }
+    .record-card__label { font-size: 10.5px; }
+    .record-card__value { font-size: 24px; margin-top: 6px; }
+    .record-card__sub { font-size: 11.5px; }
+    .section-title { font-size: 11.5px; margin-bottom: 10px; }
+    .ranking-table { font-size: 13.5px; }
+    .ranking-table th { font-size: 10.5px; padding: 10px 12px; }
+    .ranking-table td { padding: 11px 12px; }
+    .achievements-grid { gap: 10px; }
+    .achievement { padding: 12px; gap: 10px; border-radius: 15px; }
+    .achievement__icon { font-size: 22px; }
+    .achievement__name { font-size: 13px; }
+    .achievement__desc { font-size: 11px; }
+    .backup-row__text { font-size: 12px; }
+
+    .camera-pill { font-size: 10px; }
+    .curtain-title { font-size: 20px; }
+    .curtain-sub { font-size: 13px; max-width: 360px; }
+    .manual-title, .manual-count { font-size: 12px; }
+    .manual-placeholder { font-size: 12.5px; }
+    .camera-footer { padding: 14px 18px 16px; }
+    .cal-hint, .cal-fail span { font-size: 12.5px; }
+    .cal-preview__code { font-size: 28px; }
+    .pick-rank { height: 38px; font-size: 13.5px; }
+    .pick-suit { height: 44px; font-size: 16px; }
+}
+
+@media (min-width: 1500px) {
+    .table-view { max-width: min(1720px, 94vw); gap: 18px; }
+    .poker-table__felt { min-height: clamp(520px, 54vh, 620px); }
+    .ai-seats { grid-template-columns: repeat(auto-fit, minmax(186px, 220px)); gap: 14px; }
+    .seat__name { font-size: 15px; }
+    .seat__stack { font-size: 14.5px; }
+    .pcard--sm { width: 40px; }
+    .pcard--sm .pcard__idx b { font-size: 13px; }
+    .pcard--sm .pcard__idx i { font-size: 10.5px; }
+    .pcard--sm .pcard__pip { font-size: 20px; }
+    .pcard--md, .pcard-slot { width: clamp(62px, 4vw, 78px); }
+    .pcard--md .pcard__idx b { font-size: 19px; }
+    .pcard--md .pcard__idx i { font-size: 14.5px; }
+    .pcard--md .pcard__pip { font-size: 34px; }
+    .community-cards { min-height: 112px; }
+    .you { width: min(680px, 100%); }
+    .guide-text { font-size: 16px; }
+    .action-btn { height: 66px; }
+    .game-log { height: clamp(140px, 18vh, 190px); font-size: 14px; }
+    .modal-card--sm { max-width: 820px; }
+    .modal-card--md { max-width: 1140px; }
+    .modal-head h3 { font-size: 28px; }
+    .modal-text { font-size: 14px; }
+    .engine-card .modal-text { font-size: 13.5px; }
+    .input, .select { height: 46px; font-size: 14.5px; }
+}
